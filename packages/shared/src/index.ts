@@ -26,3 +26,14 @@ export type {
   ProjectMemberDto,
   ProjectDto,
 } from "./dto/projects/project.dto.js";
+export type {
+  ImportProjectRequestDto,
+  ImportProjectResponseDto,
+} from "./dto/dependencies/import.dto.js";
+export type { DependencyDto } from "./dto/dependencies/dependency.dto.js";
+export type { ScanRunDto } from "./dto/scans/scan.dto.js";
+export type {
+  ListFindingsQueryDto,
+  UpdateFindingRequestDto,
+  FindingDto,
+} from "./dto/findings/finding.dto.js";

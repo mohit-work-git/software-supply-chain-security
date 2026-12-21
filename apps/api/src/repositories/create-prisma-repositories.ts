@@ -1,7 +1,11 @@
 import type { PrismaClient } from "@prisma/client";
+import { PrismaAdvisoryRepository } from "./advisory-repository.js";
 import { PrismaAuditRepository } from "./audit-repository.js";
+import { PrismaDependencyRepository } from "./dependency-repository.js";
+import { PrismaFindingRepository } from "./finding-repository.js";
 import { PrismaLoginOtpRepository } from "./login-otp-repository.js";
 import { PrismaProjectRepository } from "./project-repository.js";
+import { PrismaScanRunRepository } from "./scan-run-repository.js";
 import { PrismaUserRepository } from "./user-repository.js";
 
 export function createPrismaRepositories(prisma: PrismaClient) {
@@ -9,6 +13,10 @@ export function createPrismaRepositories(prisma: PrismaClient) {
     users: new PrismaUserRepository(prisma),
     loginOtps: new PrismaLoginOtpRepository(prisma),
     projects: new PrismaProjectRepository(prisma),
+    dependencies: new PrismaDependencyRepository(prisma),
+    advisories: new PrismaAdvisoryRepository(prisma),
+    findings: new PrismaFindingRepository(prisma),
+    scanRuns: new PrismaScanRunRepository(prisma),
     auditLogs: new PrismaAuditRepository(prisma),
   };
 }

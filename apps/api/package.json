@@ -23,6 +23,7 @@
     "nodemailer": "^10.6.8",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
+    "semver": "^6.3.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -32,6 +33,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.15.21",
     "@types/nodemailer": "^8.0.2",
+    "@types/semver": "^7.8.0",
     "prisma": "^6.19.0",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3"

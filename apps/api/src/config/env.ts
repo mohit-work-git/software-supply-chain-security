@@ -18,6 +18,8 @@ const envSchema = z.object({
     .min(MIN_BCRYPT_ROUNDS)
     .max(MAX_BCRYPT_ROUNDS)
     .default(DEFAULT_BCRYPT_ROUNDS),
+  OSV_BASE_URL: z.string().url().default("https://api.osv.dev"),
+  NPM_REGISTRY_URL: z.string().url().default("https://registry.npmjs.org"),
   LOG_LEVEL: z.string().default("info"),
   SMTP_HOST: z.string().optional().default(""),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
@@ -32,6 +34,8 @@ export type Env = {
   jwtSecret: string;
   jwtExpiresIn: string;
   bcryptRounds: number;
+  osvBaseUrl: string;
+  npmRegistryUrl: string;
   logLevel: string;
   smtpHost: string;
   smtpPort: number;
@@ -56,6 +60,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     jwtSecret: parsed.data.JWT_SECRET,
     jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
     bcryptRounds: parsed.data.BCRYPT_ROUNDS,
+    osvBaseUrl: parsed.data.OSV_BASE_URL,
+    npmRegistryUrl: parsed.data.NPM_REGISTRY_URL,
     logLevel: parsed.data.LOG_LEVEL,
     smtpHost: parsed.data.SMTP_HOST,
     smtpPort: parsed.data.SMTP_PORT,

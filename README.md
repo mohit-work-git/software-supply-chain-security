@@ -38,7 +38,7 @@ npm run dev
 
 ## Backend
 
-The API stores users and projects in PostgreSQL.
+The API stores users, projects, dependencies, advisories, findings, and scans in PostgreSQL.
 
 - Passwords are hashed with bcrypt. They are never stored or logged in plain text.
 - Login emails a 6-digit OTP. `POST /api/auth/login/otp` then issues a JWT. Protected routes require `Authorization: Bearer <token>`. Logout, password reset, and account deletion revoke existing tokens.
@@ -62,7 +62,13 @@ The API stores users and projects in PostgreSQL.
 | PATCH | `/api/projects/:projectId` |
 | POST | `/api/projects/:projectId/archive` |
 | DELETE | `/api/projects/:projectId` |
+| POST | `/api/projects/import` |
 | GET | `/api/projects/:projectId/audit-logs` |
+| GET | `/api/projects/:projectId/dependencies` |
+| POST | `/api/projects/:projectId/scans` |
+| GET | `/api/projects/:projectId/scans` |
+| GET | `/api/projects/:projectId/findings` |
+| PATCH | `/api/findings/:findingId` |
 
 ## Workspace layout
 
@@ -78,8 +84,8 @@ apps/
       db/                   Prisma client
       logger/               Pino logger
       middleware/           Auth, validation, errors
-      adapters/email/       SMTP notification delivery
-      modules/              Auth and project APIs
+      adapters/             SMTP, npm registry, and OSV
+      modules/              Auth, projects, import, scans, and findings
     tests/
   web/                      React UI
 packages/
