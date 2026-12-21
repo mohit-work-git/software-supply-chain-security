@@ -37,6 +37,32 @@ npm run dev
 | Web | http://localhost:5173 |
 | API health | http://localhost:3001/api/health |
 
+## Postman
+
+The OpenAPI contract lives in [`apps/api/src/openapi/openapi.yaml`](apps/api/src/openapi/openapi.yaml). Import these two files in the Postman app:
+
+- [`postman/SSCS API.postman_collection.json`](postman/SSCS%20API.postman_collection.json)
+- [`postman/Local.postman_environment.json`](postman/Local.postman_environment.json)
+
+The `postman/collections` folder is the Git/CLI YAML layout. Postman’s Import dialog rejects that folder.
+
+1. Start the API (`npm run dev --workspace=@sscs/api`).
+2. In Postman, click **Import** and choose the two JSON files above.
+3. Select the **Local** environment.
+4. Run **Register a user**, then **Log in and send an email OTP**. Paste the 6-digit code from the email into the `otp` environment variable, then run **Verify login OTP**. That request saves `bearerToken`.
+5. Run **Import package.json and optional package-lock.json**. Import saves `projectId`.
+6. Run the remaining project, findings, alerts, and AI requests.
+7. Run **Cleanup** last. Logout, password reset, project deletion, and account deletion revoke access.
+
+Change `email` in the Local environment if that account already exists and you want a fresh user. Invite contributor needs **Register contributor** first. Create a project with `contributorPackagePermission`: `CANNOT_MODIFY`, `APPROVAL_REQUIRED`, or `CAN_MODIFY`.
+
+Useful scripts:
+
+```bash
+npm run lint
+npm run test
+```
+
 ## Backend
 
 The API stores users, projects, dependencies, advisories, findings, scans, alerts, and audit logs in PostgreSQL.
@@ -78,14 +104,17 @@ Main routes:
 | POST | `/api/projects/:projectId/scans` |
 | GET | `/api/projects/:projectId/findings` |
 | PATCH | `/api/findings/:findingId` |
+| GET | `/api/findings/:findingId/explanation` |
 | GET | `/api/notifications` |
 | POST | `/api/approvals/:approvalId/approve` |
 | POST | `/api/approvals/:approvalId/reject` |
 | GET | `/api/alerts` |
 | POST | `/api/alerts/:alertId/read` |
+| POST | `/api/ai/query` |
 
 A scheduled job rescans active projects every `DEFAULT_RESCAN_INTERVAL_HOURS` (default 6) using stored versions.
 
+Finding explanations and inventory questions use Grok when `GROK_API_KEY` is set. Official xAI keys start with `xai-` and are created at [console.x.ai](https://console.x.ai). If the Grok call fails, the API falls back to an explanation built from stored advisory facts.
 
 ## Workspace layout
 
@@ -103,7 +132,7 @@ apps/
       middleware/           Auth, validation, errors
       errors/               Shared API error types
       modules/              Feature modules
-      adapters/             OSV, npm registry, and email
+      adapters/             OSV, npm registry, email, AI providers
       jobs/                 Scheduled rescan
     tests/
 packages/

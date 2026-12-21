@@ -41,5 +41,10 @@ export type {
   ListFindingsQueryDto,
   UpdateFindingRequestDto,
   FindingDto,
+  FindingExplanationDto,
 } from "./dto/findings/finding.dto.js";
 export type { AlertDto } from "./dto/alerts/alert.dto.js";
+export type {
+  AiQueryRequestDto,
+  AiQueryResponseDto,
+} from "./dto/ai/ai-query.dto.js";

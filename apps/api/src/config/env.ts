@@ -26,6 +26,11 @@ const envSchema = z.object({
   OSV_BASE_URL: z.string().url().default("https://api.osv.dev"),
   NPM_REGISTRY_URL: z.string().url().default("https://registry.npmjs.org"),
   LOG_LEVEL: z.string().default("info"),
+  GEMINI_API_KEY: z.string().optional().default(""),
+  GROQ_API_KEY: z.string().optional().default(""),
+  GROK_API_KEY: z.string().optional().default(""),
+  GROK_BASE_URL: z.string().url().default("https://api.x.ai/v1"),
+  GROK_MODEL: z.string().min(1).default("grok-3-mini"),
   SMTP_HOST: z.string().optional().default(""),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: z.string().optional().default(""),
@@ -43,6 +48,11 @@ export type Env = {
   osvBaseUrl: string;
   npmRegistryUrl: string;
   logLevel: string;
+  geminiApiKey: string;
+  groqApiKey: string;
+  grokApiKey: string;
+  grokBaseUrl: string;
+  grokModel: string;
   smtpHost: string;
   smtpPort: number;
   smtpUser: string;
@@ -70,6 +80,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     osvBaseUrl: parsed.data.OSV_BASE_URL,
     npmRegistryUrl: parsed.data.NPM_REGISTRY_URL,
     logLevel: parsed.data.LOG_LEVEL,
+    geminiApiKey: parsed.data.GEMINI_API_KEY,
+    groqApiKey: parsed.data.GROQ_API_KEY,
+    grokApiKey: parsed.data.GROK_API_KEY,
+    grokBaseUrl: parsed.data.GROK_BASE_URL,
+    grokModel: parsed.data.GROK_MODEL,
     smtpHost: parsed.data.SMTP_HOST,
     smtpPort: parsed.data.SMTP_PORT,
     smtpUser: parsed.data.SMTP_USER,

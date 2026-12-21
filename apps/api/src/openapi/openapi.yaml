@@ -1,0 +1,1583 @@
+openapi: 3.0.3
+info:
+  title: Software Supply Chain Security API
+  version: 1.0.0
+  description: |
+    Imports npm manifests, resolves exact versions, scans them against OSV, and
+    stores findings, alerts, and scan history in PostgreSQL.
+
+    Login sends a 6-digit OTP to the user's email. `POST /api/auth/login/otp` then
+    returns the JWT. Protected routes require `Authorization: Bearer <token>`.
+    Failures return `{ "error": { "code": "...", "message": "..." } }`.
+servers:
+  - url: http://localhost:3001
+    description: Local development
+tags:
+  - name: Health
+  - name: Auth
+  - name: Projects
+  - name: Findings
+  - name: Alerts
+  - name: AI
+security:
+  - bearerAuth: []
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Check API health
+      security: []
+      responses:
+        "200":
+          description: API is running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+                service: sscs-api
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      operationId: registerUser
+      summary: Register a user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+            example:
+              name: Mohit
+              email: owner@example.com
+              password: Password123
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterResponse"
+              example:
+                message: User registered successfully
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Log in and send an email OTP
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: owner@example.com
+              password: Password123
+      responses:
+        "200":
+          description: OTP sent to the user's email
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginChallengeResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/auth/login/otp:
+    post:
+      tags: [Auth]
+      operationId: verifyLoginOtp
+      summary: Verify the login OTP and receive a JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginOtpRequest"
+            example:
+              email: owner@example.com
+              otp: "123456"
+      responses:
+        "200":
+          description: JWT issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/auth/login/otp/resend:
+    post:
+      tags: [Auth]
+      operationId: resendLoginOtp
+      summary: Resend the login OTP
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: A new OTP was sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginChallengeResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/auth/password/forgot:
+    post:
+      tags: [Auth]
+      operationId: requestPasswordReset
+      summary: Email a password reset code
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequest"
+      responses:
+        "200":
+          description: Reset code sent when the account exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+  /api/auth/password/reset:
+    post:
+      tags: [Auth]
+      operationId: resetPassword
+      summary: Reset a password with the emailed code
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordReset"
+      responses:
+        "200":
+          description: Password updated and existing tokens revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Log out and revoke existing tokens
+      responses:
+        "204":
+          description: Logged out
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Get the authenticated user
+      responses:
+        "200":
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Auth]
+      operationId: deleteCurrentUser
+      summary: Delete the authenticated account
+      description: Deletes the account and every project it owns. Contributor memberships on other projects are removed.
+      responses:
+        "204":
+          description: Account deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/projects/join:
+    post:
+      tags: [Projects]
+      operationId: joinProject
+      summary: Join a project with an invite key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinProjectRequest"
+            example:
+              inviteKey: 4f2c1a9b8d7e6c5a4b3c2d1e0f9a8b7c
+      responses:
+        "201":
+          description: Contributor membership created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JoinedProject"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/projects:
+    post:
+      tags: [Projects]
+      operationId: createProject
+      summary: Create a project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectRequest"
+            example:
+              name: payments-service
+              contributorPackagePermission: APPROVAL_REQUIRED
+      responses:
+        "201":
+          description: Project created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    get:
+      tags: [Projects]
+      operationId: listProjects
+      summary: List projects the user belongs to
+      responses:
+        "200":
+          description: Projects newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Project"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/projects/import:
+    post:
+      tags: [Projects]
+      operationId: importProject
+      summary: Import package.json and optional package-lock.json
+      description: |
+        Creates the project if the owner does not already have one with that name.
+        Direct dependencies are resolved from the lockfile when present, otherwise
+        from the npm registry. Unresolved packages are stored and never sent to OSV.
+        A scan runs after import.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportProjectRequest"
+            example:
+              name: payments-service
+              packageJson:
+                name: payments-service
+                version: "1.0.0"
+                dependencies:
+                  lodash: "^4.17.21"
+                devDependencies:
+                  typescript: "^5.8.3"
+              packageLock:
+                name: payments-service
+                lockfileVersion: 3
+                packages:
+                  "":
+                    name: payments-service
+                    version: "1.0.0"
+                  "node_modules/lodash":
+                    version: "4.17.21"
+                  "node_modules/typescript":
+                    version: "5.8.3"
+                    dev: true
+      responses:
+        "201":
+          description: Manifest imported and scan attempted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportProjectResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/projects/{projectId}:
+    get:
+      tags: [Projects]
+      operationId: getProject
+      summary: Get a project
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Projects]
+      operationId: renameProject
+      summary: Rename a project
+      description: Only the project owner can rename.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectNameRequest"
+            example:
+              name: payments-api
+      responses:
+        "200":
+          description: Updated project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Projects]
+      operationId: deleteProject
+      summary: Delete a project
+      description: Only the project owner can delete the project.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "204":
+          description: Project deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/projects/{projectId}/contributors:
+    get:
+      tags: [Projects]
+      operationId: listContributors
+      summary: List project members
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Project members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ListedProjectMember"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Projects]
+      operationId: inviteContributor
+      summary: Invite an existing user as a contributor
+      description: The invited account must already be registered. Only the owner can invite.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteContributorRequest"
+            example:
+              email: contributor@example.com
+      responses:
+        "201":
+          description: Contributor membership
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectMember"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/projects/{projectId}/contributors/{userId}:
+    delete:
+      tags: [Projects]
+      operationId: removeContributor
+      summary: Remove a contributor
+      description: Only the project owner can remove a contributor. The owner cannot be removed.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Contributor removed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/projects/{projectId}/invite-key:
+    get:
+      tags: [Projects]
+      operationId: getProjectInviteKey
+      summary: Get the project invite key
+      description: Only the project owner can read the invite key.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Invite key the owner can share
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectInviteKey"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/projects/{projectId}/invite-key/rotate:
+    post:
+      tags: [Projects]
+      operationId: rotateProjectInviteKey
+      summary: Rotate the project invite key
+      description: Only the owner can rotate the key. The previous key stops working.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: New invite key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectInviteKey"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/projects/{projectId}/invites:
+    post:
+      tags: [Projects]
+      operationId: emailProjectInvite
+      summary: Email the project invite key
+      description: Only the owner can send the invite. The recipient joins later with the key.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteContributorRequest"
+            example:
+              email: contributor@example.com
+      responses:
+        "201":
+          description: Invite email sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailedProjectInvite"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/projects/{projectId}/manifest:
+    put:
+      tags: [Projects]
+      operationId: updateProjectManifest
+      summary: Replace the project's package.json
+      description: |
+        The owner can always apply a change. A contributor can apply it only when
+        the project permission is CAN_MODIFY. APPROVAL_REQUIRED creates a pending
+        approval and returns 202. CANNOT_MODIFY returns 403 for contributors.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateManifestRequest"
+      responses:
+        "200":
+          description: Manifest applied and scan attempted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppliedManifestChange"
+        "202":
+          description: Change is waiting for owner approval
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingManifestChange"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/projects/{projectId}/archive:
+    post:
+      tags: [Projects]
+      operationId: archiveProject
+      summary: Archive a project
+      description: Archived projects are skipped by the scheduled rescan. Only the owner can archive.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Archived project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/projects/{projectId}/dependencies:
+    get:
+      tags: [Projects]
+      operationId: listDependencies
+      summary: List current dependencies
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Current dependencies, production first then package name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Dependency"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/projects/{projectId}/scans:
+    post:
+      tags: [Projects]
+      operationId: scanProject
+      summary: Scan current resolved dependencies against OSV
+      description: |
+        Only the owner can start a scan. The route returns 201 for both SUCCESS
+        and FAILED. A failed scan leaves existing findings unchanged.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "201":
+          description: Scan finished
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    get:
+      tags: [Projects]
+      operationId: listProjectScans
+      summary: List scan history
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Scan runs newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ScanRun"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/projects/{projectId}/audit-logs:
+    get:
+      tags: [Projects]
+      operationId: listProjectAuditLogs
+      summary: List project audit logs
+      description: Only the project owner can read audit logs.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Audit logs newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLog"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/projects/{projectId}/findings:
+    get:
+      tags: [Findings]
+      operationId: listFindings
+      summary: List findings for current dependencies
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/FindingStatus"
+        - name: scope
+          in: query
+          schema:
+            $ref: "#/components/schemas/DependencyScope"
+        - name: packageName
+          in: query
+          schema:
+            type: string
+            minLength: 1
+        - name: package
+          in: query
+          description: Alias for packageName
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Findings, production first then package name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Finding"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/findings/{findingId}:
+    patch:
+      tags: [Findings]
+      operationId: updateFinding
+      summary: Mark a finding ignored or fixed
+      description: Only the project owner can update a finding. RESOLVED is set by the scan when an advisory disappears.
+      parameters:
+        - $ref: "#/components/parameters/FindingId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFindingRequest"
+            example:
+              status: IGNORED
+      responses:
+        "200":
+          description: Updated finding
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Finding"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/findings/{findingId}/explanation:
+    get:
+      tags: [Findings]
+      operationId: explainFinding
+      summary: Explain a finding
+      description: Uses Grok when configured, otherwise a stored-facts explanation.
+      parameters:
+        - $ref: "#/components/parameters/FindingId"
+      responses:
+        "200":
+          description: Explanation and fix note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FindingExplanation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/notifications:
+    get:
+      tags: [Alerts]
+      operationId: listNotifications
+      summary: List alerts and package-change approvals
+      responses:
+        "200":
+          description: Inbox with alerts and approvals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationInbox"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/approvals/{approvalId}/approve:
+    post:
+      tags: [Alerts]
+      operationId: approvePackageChange
+      summary: Approve a pending package.json change
+      parameters:
+        - $ref: "#/components/parameters/ApprovalId"
+      responses:
+        "200":
+          description: Change applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovedPackageChange"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/approvals/{approvalId}/reject:
+    post:
+      tags: [Alerts]
+      operationId: rejectPackageChange
+      summary: Reject a pending package.json change
+      parameters:
+        - $ref: "#/components/parameters/ApprovalId"
+      responses:
+        "200":
+          description: Change rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageChangeApproval"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/alerts:
+    get:
+      tags: [Alerts]
+      operationId: listAlerts
+      summary: List alerts for the authenticated user
+      responses:
+        "200":
+          description: Alerts newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/alerts/{alertId}/read:
+    post:
+      tags: [Alerts]
+      operationId: markAlertRead
+      summary: Mark an alert as read
+      parameters:
+        - $ref: "#/components/parameters/AlertId"
+      responses:
+        "200":
+          description: Alert with readAt set
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/ai/query:
+    post:
+      tags: [AI]
+      operationId: queryAi
+      summary: Ask a question about the user's inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiQueryRequest"
+            example:
+              question: Which packages currently have open findings?
+      responses:
+        "200":
+          description: Answer grounded in stored findings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiQueryResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    FindingId:
+      name: findingId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AlertId:
+      name: alertId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ApprovalId:
+      name: approvalId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    ValidationError:
+      description: Request body or query failed validation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Name is required
+    Unauthorized:
+      description: Missing or invalid bearer token, or bad login credentials
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Authentication required
+    Forbidden:
+      description: Authenticated user is not allowed to perform this action
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: FORBIDDEN
+              message: Only the project owner can do this
+    NotFound:
+      description: Resource or route not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: NOT_FOUND
+              message: Project not found
+    Conflict:
+      description: Unique value already exists
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: CONFLICT
+              message: Email is already registered
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - UNAUTHORIZED
+                - FORBIDDEN
+                - NOT_FOUND
+                - CONFLICT
+                - INTERNAL_ERROR
+            message:
+              type: string
+    HealthResponse:
+      type: object
+      required: [status, service]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        service:
+          type: string
+          example: sscs-api
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+    MessageResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    RegisterResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: User registered successfully
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+    LoginChallengeResponse:
+      type: object
+      required: [requiresOtp, message]
+      properties:
+        requiresOtp:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Enter the OTP sent to your email
+    PasswordResetRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    PasswordReset:
+      type: object
+      required: [email, otp, password]
+      properties:
+        email:
+          type: string
+          format: email
+        otp:
+          type: string
+          pattern: "^[0-9]{6}$"
+        password:
+          type: string
+          minLength: 8
+    LoginOtpRequest:
+      type: object
+      required: [email, otp]
+      properties:
+        email:
+          type: string
+          format: email
+        otp:
+          type: string
+          pattern: "^[0-9]{6}$"
+    LoginResponse:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: JWT to send as Authorization Bearer on protected routes
+    UserProfile:
+      type: object
+      required: [id, name, email, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        createdAt:
+          type: string
+          format: date-time
+    ProjectNameRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+    CreateProjectRequest:
+      type: object
+      required: [name, contributorPackagePermission]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        contributorPackagePermission:
+          $ref: "#/components/schemas/ContributorPackagePermission"
+    InviteContributorRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    JoinProjectRequest:
+      type: object
+      required: [inviteKey]
+      properties:
+        inviteKey:
+          type: string
+    JoinedProject:
+      type: object
+      required: [projectId, userId, role]
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          example: CONTRIBUTOR
+    ProjectInviteKey:
+      type: object
+      required: [projectId, projectName, inviteKey, expiresAt]
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        projectName:
+          type: string
+        inviteKey:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    EmailedProjectInvite:
+      type: object
+      required: [projectId, email, inviteKey, expiresAt]
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        inviteKey:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    Project:
+      type: object
+      required:
+        - id
+        - name
+        - ecosystem
+        - archived
+        - contributorPackagePermission
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        ecosystem:
+          type: string
+          enum: [NPM]
+        archived:
+          type: boolean
+        contributorPackagePermission:
+          $ref: "#/components/schemas/ContributorPackagePermission"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ProjectMember:
+      type: object
+      required: [projectId, userId, email, role]
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [OWNER, CONTRIBUTOR]
+    ListedProjectMember:
+      type: object
+      required: [userId, name, email, role]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [OWNER, CONTRIBUTOR]
+    ImportProjectRequest:
+      type: object
+      required: [name, packageJson]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        packageJson:
+          type: object
+          additionalProperties: true
+          description: npm package.json. Direct dependencies and devDependencies are imported.
+        packageLock:
+          type: object
+          additionalProperties: true
+          description: Optional package-lock.json. Lockfile versions win over registry resolution.
+        contributorPackagePermission:
+          $ref: "#/components/schemas/ContributorPackagePermission"
+    UpdateManifestRequest:
+      type: object
+      required: [packageJson]
+      properties:
+        packageJson:
+          type: object
+          additionalProperties: true
+        packageLock:
+          type: object
+          additionalProperties: true
+    AppliedManifestChange:
+      type: object
+      required: [status, projectId, imported, resolved, unresolved, scanId]
+      properties:
+        status:
+          type: string
+          enum: [APPLIED]
+        projectId:
+          type: string
+          format: uuid
+        imported:
+          type: integer
+        resolved:
+          type: integer
+        unresolved:
+          type: integer
+        scanId:
+          type: string
+          format: uuid
+    PendingManifestChange:
+      type: object
+      required: [status, approval]
+      properties:
+        status:
+          type: string
+          enum: [PENDING]
+        approval:
+          $ref: "#/components/schemas/PackageChangeApproval"
+    PackageChangeApproval:
+      type: object
+      required:
+        - id
+        - projectId
+        - projectName
+        - requesterId
+        - requesterEmail
+        - status
+        - createdAt
+        - decidedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        projectName:
+          type: string
+        requesterId:
+          type: string
+          format: uuid
+        requesterEmail:
+          type: string
+          format: email
+        status:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED]
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+    ApprovedPackageChange:
+      type: object
+      required: [approval, applied]
+      properties:
+        approval:
+          $ref: "#/components/schemas/PackageChangeApproval"
+        applied:
+          $ref: "#/components/schemas/ImportProjectResponse"
+    NotificationInbox:
+      type: object
+      required: [alerts, approvals]
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alert"
+        approvals:
+          type: array
+          items:
+            $ref: "#/components/schemas/PackageChangeApproval"
+    ContributorPackagePermission:
+      type: string
+      enum: [CANNOT_MODIFY, APPROVAL_REQUIRED, CAN_MODIFY]
+    ImportProjectResponse:
+      type: object
+      required: [projectId, imported, resolved, unresolved, scanId]
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        imported:
+          type: integer
+          minimum: 0
+        resolved:
+          type: integer
+          minimum: 0
+        unresolved:
+          type: integer
+          minimum: 0
+        scanId:
+          type: string
+          format: uuid
+    Dependency:
+      type: object
+      required:
+        - id
+        - packageName
+        - scope
+        - declaredRange
+        - resolvedVersion
+        - source
+        - resolutionStatus
+      properties:
+        id:
+          type: string
+          format: uuid
+        packageName:
+          type: string
+        scope:
+          $ref: "#/components/schemas/DependencyScope"
+        declaredRange:
+          type: string
+        resolvedVersion:
+          type: string
+          nullable: true
+        source:
+          type: string
+          nullable: true
+          enum: [LOCKFILE, REGISTRY]
+        resolutionStatus:
+          type: string
+          enum: [RESOLVED, UNRESOLVED]
+    ScanResult:
+      type: object
+      required: [scanId, status, queried, newFindings]
+      properties:
+        scanId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [SUCCESS, FAILED]
+        queried:
+          type: integer
+          minimum: 0
+        newFindings:
+          type: integer
+          minimum: 0
+    ScanRun:
+      type: object
+      required: [id, status, startedAt, finishedAt, error, queried, newFindings]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [SUCCESS, FAILED]
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        queried:
+          type: integer
+          minimum: 0
+        newFindings:
+          type: integer
+          minimum: 0
+    AuditLog:
+      type: object
+      required: [id, actorId, action, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorId:
+          type: string
+          format: uuid
+        action:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    Finding:
+      type: object
+      required:
+        - id
+        - dependencyId
+        - packageName
+        - scope
+        - installedVersion
+        - osvId
+        - summary
+        - aliases
+        - severity
+        - fixedVersion
+        - status
+        - firstSeen
+        - lastSeen
+      properties:
+        id:
+          type: string
+          format: uuid
+        dependencyId:
+          type: string
+          format: uuid
+        packageName:
+          type: string
+        scope:
+          $ref: "#/components/schemas/DependencyScope"
+        installedVersion:
+          type: string
+        osvId:
+          type: string
+        summary:
+          type: string
+        aliases:
+          type: array
+          items:
+            type: string
+        severity:
+          type: string
+          nullable: true
+        fixedVersion:
+          type: string
+          nullable: true
+        status:
+          $ref: "#/components/schemas/FindingStatus"
+        firstSeen:
+          type: string
+          format: date-time
+        lastSeen:
+          type: string
+          format: date-time
+    UpdateFindingRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [IGNORED, FIXED]
+    FindingExplanation:
+      type: object
+      required: [findingId, explanation, fixNote]
+      properties:
+        findingId:
+          type: string
+          format: uuid
+        explanation:
+          type: string
+        fixNote:
+          type: string
+    Alert:
+      type: object
+      required: [id, findingId, channel, title, createdAt, readAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        findingId:
+          type: string
+          format: uuid
+          nullable: true
+        channel:
+          type: string
+          enum: [IN_APP, EMAIL]
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+    AiQueryRequest:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+          minLength: 1
+    AiQueryResponse:
+      type: object
+      required: [answer]
+      properties:
+        answer:
+          type: string
+    FindingStatus:
+      type: string
+      enum: [OPEN, IGNORED, FIXED, RESOLVED]
+    DependencyScope:
+      type: string
+      enum: [PROD, DEV]

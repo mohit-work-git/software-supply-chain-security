@@ -6,6 +6,7 @@ import { EmailNotificationService } from "./adapters/email/email-notification-se
 import type { INotificationService } from "./adapters/email/notification-service.js";
 import { NpmRegistryClient } from "./adapters/npm-registry/npm-registry-client.js";
 import { OsvVulnerabilitySource } from "./adapters/osv/osv-vulnerability-source.js";
+import { createAiService } from "./adapters/ai/create-ai-service.js";
 import { env } from "./config/env.js";
 import { PasswordHasher } from "./crypto/password-hasher.js";
 import { TokenService } from "./crypto/token-service.js";
@@ -22,6 +23,9 @@ import { createApprovalRouter } from "./modules/approvals/approval-routes.js";
 import { NotificationController } from "./modules/notifications/notification-controller.js";
 import { NotificationService } from "./modules/notifications/notification-service.js";
 import { createNotificationRouter } from "./modules/notifications/notification-routes.js";
+import { AiController } from "./modules/ai/ai-controller.js";
+import { FindingInsightService } from "./modules/ai/finding-insight-service.js";
+import { createAiRouter } from "./modules/ai/ai-routes.js";
 import { AuditService } from "./modules/audit/audit-service.js";
 import { AuthController } from "./modules/auth/auth-controller.js";
 import { createAuthRouter } from "./modules/auth/auth-routes.js";
@@ -93,6 +97,11 @@ export function createApp(
     projectAccess,
     auditService,
   );
+  const insightService = new FindingInsightService(
+    repositories.projects,
+    findingService,
+    createAiService(env),
+  );
   const authService = new AuthService(
     repositories.users,
     repositories.loginOtps,
@@ -140,7 +149,7 @@ export function createApp(
     createFindingRouter(
       tokenService,
       repositories.users,
-      new FindingController(findingService),
+      new FindingController(findingService, insightService),
     ),
   );
   app.use(
@@ -162,6 +171,10 @@ export function createApp(
       repositories.users,
       new NotificationController(notificationService),
     ),
+  );
+  app.use(
+    "/api/ai",
+    createAiRouter(tokenService, repositories.users, new AiController(insightService)),
   );
 
   app.use(notFoundHandler);

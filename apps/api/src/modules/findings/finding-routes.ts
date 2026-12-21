@@ -22,5 +22,11 @@ export function createFindingRouter(
     asyncHandler(controller.updateStatus),
   );
 
+  router.get(
+    "/:findingId/explanation",
+    auth,
+    asyncHandler(controller.explain),
+  );
+
   return router;
 }

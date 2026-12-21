@@ -1,0 +1,6 @@
+workflows:
+  syncSpecToCollection:
+    - spec: ../apps/api/src/openapi/openapi.yaml
+      collection: ../postman/collections/SSCS API
+      options:
+        folderStrategy: Tags
