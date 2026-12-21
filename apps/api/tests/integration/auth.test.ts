@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../../src/db/prisma.js";
-import { loginWithStubOtp, startTestServer } from "../helpers/http.js";
+import { loginWithOtp, startTestServer } from "../helpers/http.js";
 
 const password = "Password123";
 
@@ -24,6 +24,13 @@ test("register login and me complete the auth flow", async () => {
     assert.ok(stored);
     assert.notEqual(stored.passwordHash, password);
 
+    const duplicateResponse = await fetch(`${server.baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Mohit", email, password }),
+    });
+    assert.equal(duplicateResponse.status, 409);
+
     const failedLogin = await fetch(`${server.baseUrl}/api/auth/login`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -31,7 +38,32 @@ test("register login and me complete the auth flow", async () => {
     });
     assert.equal(failedLogin.status, 401);
 
-    const token = await loginWithStubOtp(server.baseUrl, email, password);
+    const loginResponse = await fetch(`${server.baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    const loginBody = (await loginResponse.json()) as {
+      requiresOtp: boolean;
+      token?: string;
+    };
+    assert.equal(loginResponse.status, 200);
+    assert.equal(loginBody.requiresOtp, true);
+    assert.equal(loginBody.token, undefined);
+
+    const wrongOtp = await fetch(`${server.baseUrl}/api/auth/login/otp`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, otp: "000000" }),
+    });
+    assert.equal(wrongOtp.status, 401);
+
+    const token = await loginWithOtp(
+      server.baseUrl,
+      server.emails,
+      email,
+      password,
+    );
 
     const meResponse = await fetch(`${server.baseUrl}/api/auth/me`, {
       headers: { authorization: `Bearer ${token}` },
@@ -45,47 +77,58 @@ test("register login and me complete the auth flow", async () => {
     assert.equal(unauthenticated.status, 401);
   } finally {
     await server.close();
-    await prisma.project.deleteMany({ where: { owner: { email } } });
     await prisma.user.deleteMany({ where: { email } });
   }
 });
 
-test("an owner can create and list a project", async () => {
-  const email = `owner-${Date.now()}@test.com`;
+test("resending a login OTP invalidates the previous code", async () => {
+  const email = `resend-${Date.now()}@test.com`;
   const server = await startTestServer();
 
   try {
     await fetch(`${server.baseUrl}/api/auth/register`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Owner", email, password }),
+      body: JSON.stringify({ name: "Mohit", email, password }),
     });
-    const token = await loginWithStubOtp(server.baseUrl, email, password);
 
-    const createResponse = await fetch(`${server.baseUrl}/api/projects`, {
+    const loginResponse = await fetch(`${server.baseUrl}/api/auth/login`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        name: "demo",
-        contributorPackagePermission: "CANNOT_MODIFY",
-      }),
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password }),
     });
-    const created = (await createResponse.json()) as { id: string; name: string };
-    assert.equal(createResponse.status, 201);
-    assert.equal(created.name, "demo");
+    assert.equal(loginResponse.status, 200);
+    const firstOtp = server.emails.lastLoginOtp(email);
 
-    const listResponse = await fetch(`${server.baseUrl}/api/projects`, {
-      headers: { authorization: `Bearer ${token}` },
+    const resendResponse = await fetch(`${server.baseUrl}/api/auth/login/otp/resend`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password }),
     });
-    const projects = (await listResponse.json()) as Array<{ id: string }>;
-    assert.equal(listResponse.status, 200);
-    assert.equal(projects.some((project) => project.id === created.id), true);
+    const resendBody = (await resendResponse.json()) as { requiresOtp: boolean };
+    assert.equal(resendResponse.status, 200);
+    assert.equal(resendBody.requiresOtp, true);
+
+    const secondOtp = server.emails.lastLoginOtp(email);
+    assert.notEqual(secondOtp, firstOtp);
+
+    const staleOtp = await fetch(`${server.baseUrl}/api/auth/login/otp`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, otp: firstOtp }),
+    });
+    assert.equal(staleOtp.status, 401);
+
+    const freshOtp = await fetch(`${server.baseUrl}/api/auth/login/otp`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, otp: secondOtp }),
+    });
+    const freshBody = (await freshOtp.json()) as { token?: string };
+    assert.equal(freshOtp.status, 200);
+    assert.ok(freshBody.token);
   } finally {
     await server.close();
-    await prisma.project.deleteMany({ where: { owner: { email } } });
     await prisma.user.deleteMany({ where: { email } });
   }
 });

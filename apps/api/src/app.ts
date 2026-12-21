@@ -2,6 +2,8 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
+import { EmailNotificationService } from "./adapters/email/email-notification-service.js";
+import type { INotificationService } from "./adapters/email/notification-service.js";
 import { env } from "./config/env.js";
 import { PasswordHasher } from "./crypto/password-hasher.js";
 import { TokenService } from "./crypto/token-service.js";
@@ -20,7 +22,9 @@ import { createProjectRouter } from "./modules/projects/project-routes.js";
 import { ProjectService } from "./modules/projects/project-service.js";
 import { createPrismaRepositories } from "./repositories/create-prisma-repositories.js";
 
-export function createApp() {
+export function createApp(
+  emailNotificationService: INotificationService = new EmailNotificationService(env),
+) {
   const app = express();
   const repositories = createPrismaRepositories(prisma);
   const passwordHasher = new PasswordHasher(env.bcryptRounds);
@@ -29,8 +33,11 @@ export function createApp() {
   const projectAccess = new ProjectAccessService(repositories.projects);
   const authService = new AuthService(
     repositories.users,
+    repositories.loginOtps,
     passwordHasher,
     tokenService,
+    emailNotificationService,
+    repositories.projects,
   );
   const projectService = new ProjectService({
     projects: repositories.projects,

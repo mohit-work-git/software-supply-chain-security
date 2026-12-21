@@ -38,7 +38,11 @@ npm run dev
 
 ## Backend
 
-The API stores users and projects in PostgreSQL. Passwords are hashed with bcrypt. Login currently uses a development OTP of `000000` until email delivery is added. Protected routes require `Authorization: Bearer <token>`.
+The API stores users and projects in PostgreSQL.
+
+- Passwords are hashed with bcrypt. They are never stored or logged in plain text.
+- Login emails a 6-digit OTP. `POST /api/auth/login/otp` then issues a JWT. Protected routes require `Authorization: Bearer <token>`. Logout, password reset, and account deletion revoke existing tokens.
+- If SMTP is not configured, the API logs the email instead of sending it.
 
 | Method | Path |
 |--------|------|
@@ -46,8 +50,12 @@ The API stores users and projects in PostgreSQL. Passwords are hashed with bcryp
 | POST | `/api/auth/register` |
 | POST | `/api/auth/login` |
 | POST | `/api/auth/login/otp` |
+| POST | `/api/auth/login/otp/resend` |
+| POST | `/api/auth/password/forgot` |
+| POST | `/api/auth/password/reset` |
 | POST | `/api/auth/logout` |
 | GET | `/api/auth/me` |
+| DELETE | `/api/auth/me` |
 | POST | `/api/projects` |
 | GET | `/api/projects` |
 | GET | `/api/projects/:projectId` |
@@ -70,6 +78,7 @@ apps/
       db/                   Prisma client
       logger/               Pino logger
       middleware/           Auth, validation, errors
+      adapters/email/       SMTP notification delivery
       modules/              Auth and project APIs
     tests/
   web/                      React UI

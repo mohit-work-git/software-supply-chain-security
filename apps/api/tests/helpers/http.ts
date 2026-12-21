@@ -1,19 +1,21 @@
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { createApp } from "../../src/app.js";
-
-export const DEVELOPMENT_LOGIN_OTP = "000000";
+import { CapturingEmailNotificationService } from "./capturing-email-notification-service.js";
 
 export async function startTestServer(): Promise<{
   baseUrl: string;
+  emails: CapturingEmailNotificationService;
   close: () => Promise<void>;
 }> {
-  const { app } = createApp();
+  const emails = new CapturingEmailNotificationService();
+  const { app } = createApp(emails);
   const server: Server = app.listen(0);
   const address = server.address() as AddressInfo;
 
   return {
     baseUrl: `http://127.0.0.1:${address.port}`,
+    emails,
     close: () =>
       new Promise((resolve, reject) => {
         server.close((error) => {
@@ -27,8 +29,13 @@ export async function startTestServer(): Promise<{
   };
 }
 
-export async function loginWithStubOtp(
+export async function readJson(response: Response): Promise<unknown> {
+  return response.json();
+}
+
+export async function loginWithOtp(
   baseUrl: string,
+  emails: CapturingEmailNotificationService,
   email: string,
   password: string,
 ): Promise<string> {
@@ -46,7 +53,7 @@ export async function loginWithStubOtp(
   const otpResponse = await fetch(`${baseUrl}/api/auth/login/otp`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, otp: DEVELOPMENT_LOGIN_OTP }),
+    body: JSON.stringify({ email, otp: emails.lastLoginOtp(email) }),
   });
   const otpBody = (await otpResponse.json()) as { token?: string };
 

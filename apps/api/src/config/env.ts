@@ -19,6 +19,11 @@ const envSchema = z.object({
     .max(MAX_BCRYPT_ROUNDS)
     .default(DEFAULT_BCRYPT_ROUNDS),
   LOG_LEVEL: z.string().default("info"),
+  SMTP_HOST: z.string().optional().default(""),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional().default(""),
+  SMTP_PASS: z.string().optional().default(""),
+  SMTP_FROM: z.string().optional().default(""),
 });
 
 export type Env = {
@@ -28,6 +33,11 @@ export type Env = {
   jwtExpiresIn: string;
   bcryptRounds: number;
   logLevel: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  smtpPass: string;
+  smtpFrom: string;
 };
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -47,6 +57,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
     bcryptRounds: parsed.data.BCRYPT_ROUNDS,
     logLevel: parsed.data.LOG_LEVEL,
+    smtpHost: parsed.data.SMTP_HOST,
+    smtpPort: parsed.data.SMTP_PORT,
+    smtpUser: parsed.data.SMTP_USER,
+    smtpPass: parsed.data.SMTP_PASS,
+    smtpFrom: parsed.data.SMTP_FROM,
   };
 }
 

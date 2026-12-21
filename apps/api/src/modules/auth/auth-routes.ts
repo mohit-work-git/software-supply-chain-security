@@ -5,7 +5,13 @@ import { requireAuth } from "../../middleware/require-auth.js";
 import { validateBody } from "../../middleware/validate.js";
 import type { UserRepository } from "../../repositories/user-repository.js";
 import type { AuthController } from "./auth-controller.js";
-import { loginOtpSchema, loginSchema, registerSchema } from "./auth-schemas.js";
+import {
+  loginOtpSchema,
+  loginSchema,
+  passwordResetRequestSchema,
+  passwordResetSchema,
+  registerSchema,
+} from "./auth-schemas.js";
 
 export function createAuthRouter(
   controller: AuthController,
@@ -22,8 +28,24 @@ export function createAuthRouter(
     validateBody(loginOtpSchema),
     asyncHandler(controller.verifyLoginOtp),
   );
+  router.post(
+    "/login/otp/resend",
+    validateBody(loginSchema),
+    asyncHandler(controller.resendLoginOtp),
+  );
+  router.post(
+    "/password/forgot",
+    validateBody(passwordResetRequestSchema),
+    asyncHandler(controller.requestPasswordReset),
+  );
+  router.post(
+    "/password/reset",
+    validateBody(passwordResetSchema),
+    asyncHandler(controller.resetPassword),
+  );
   router.post("/logout", auth, asyncHandler(controller.logout));
   router.get("/me", auth, asyncHandler(controller.me));
+  router.delete("/me", auth, asyncHandler(controller.deleteAccount));
 
   return router;
 }
