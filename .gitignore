@@ -10,6 +10,7 @@ node_modules/
 dist/
 build/
 *.tsbuildinfo
+apps/api/src/generated/
 
 # Turbo / Vite caches
 .turbo/
@@ -64,3 +65,4 @@ Thumbs.db
 .dynamodb/
 
 /docs
+/postman

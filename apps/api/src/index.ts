@@ -1,19 +1,26 @@
 import "dotenv/config";
-import cors from "cors";
-import express from "express";
-import helmet from "helmet";
+import { createApp } from "./app.js";
+import { env } from "./config/env.js";
+import { prisma } from "./db/prisma.js";
+import { logger } from "./logger/logger.js";
 
-const app = express();
-const port = Number(process.env.PORT) || 3001;
+const { app } = createApp();
 
-app.use(helmet());
-app.use(cors());
-app.use(express.json());
-
-app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok", service: "sscs-api" });
+const server = app.listen(env.port, () => {
+  logger.info({ port: env.port }, "API listening");
 });
 
-app.listen(port, () => {
-  console.log(`API listening on http://localhost:${port}`);
+async function shutdown(signal: string): Promise<void> {
+  logger.info({ signal }, "Shutting down API");
+  server.close(async () => {
+    await prisma.$disconnect();
+    process.exit(0);
+  });
+}
+
+process.on("SIGINT", () => {
+  void shutdown("SIGINT");
+});
+process.on("SIGTERM", () => {
+  void shutdown("SIGTERM");
 });

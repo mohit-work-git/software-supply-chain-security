@@ -1,0 +1,252 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Ecosystem {
+  NPM
+}
+
+enum MemberRole {
+  OWNER
+  CONTRIBUTOR
+}
+
+enum ContributorPackagePermission {
+  CANNOT_MODIFY
+  APPROVAL_REQUIRED
+  CAN_MODIFY
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DependencyScope {
+  PROD
+  DEV
+}
+
+enum DependencySource {
+  LOCKFILE
+  REGISTRY
+}
+
+enum ResolutionStatus {
+  RESOLVED
+  UNRESOLVED
+}
+
+enum FindingStatus {
+  OPEN
+  IGNORED
+  FIXED
+  RESOLVED
+}
+
+enum ScanStatus {
+  SUCCESS
+  FAILED
+}
+
+enum AlertChannel {
+  IN_APP
+  EMAIL
+}
+
+enum OtpPurpose {
+  LOGIN
+  PASSWORD_RESET
+}
+
+enum AuditAction {
+  PROJECT_CREATED
+  MANIFEST_IMPORTED
+  SCAN_COMPLETED
+  SCAN_FAILED
+  FINDING_IGNORED
+  FINDING_FIXED
+  CONTRIBUTOR_INVITED
+  PACKAGE_CHANGE_REQUESTED
+  PACKAGE_CHANGE_APPROVED
+  PACKAGE_CHANGE_REJECTED
+}
+
+model User {
+  id           String          @id @default(uuid())
+  name         String
+  email        String          @unique
+  passwordHash String
+  tokenVersion Int             @default(0)
+  createdAt    DateTime        @default(now())
+  ownedProjects Project[]      @relation("ProjectOwner")
+  memberships  ProjectMember[]
+  alerts       Alert[]
+  auditLogs    AuditLog[]
+  requestedChanges PackageChangeRequest[] @relation("ChangeRequester")
+  decidedChanges   PackageChangeRequest[] @relation("ChangeDecider")
+  loginOtps    LoginOtp[]
+
+  @@map("users")
+}
+
+model Project {
+  id           String          @id @default(uuid())
+  ownerId      String
+  name         String
+  ecosystem    Ecosystem       @default(NPM)
+  archived     Boolean         @default(false)
+  contributorPackagePermission ContributorPackagePermission @default(CANNOT_MODIFY)
+  inviteKey    String?         @unique
+  inviteKeyExpiresAt DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  owner        User            @relation("ProjectOwner", fields: [ownerId], references: [id])
+  members      ProjectMember[]
+  dependencies Dependency[]
+  scanRuns     ScanRun[]
+  auditLogs    AuditLog[]
+  changeRequests PackageChangeRequest[]
+
+  @@unique([ownerId, name])
+  @@map("projects")
+}
+
+model ProjectMember {
+  projectId String
+  userId    String
+  role      MemberRole
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@map("project_members")
+}
+
+model Dependency {
+  id               String            @id @default(uuid())
+  projectId        String
+  packageName      String
+  scope            DependencyScope
+  declaredRange    String
+  resolvedVersion  String?
+  source           DependencySource?
+  resolutionStatus ResolutionStatus
+  isCurrent        Boolean           @default(true)
+  project          Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  findings         Finding[]
+
+  @@index([projectId, isCurrent])
+  @@map("dependencies")
+}
+
+model Advisory {
+  id           String    @id @default(uuid())
+  osvId        String    @unique
+  summary      String
+  aliases      Json
+  severity     String?
+  fixedVersion String?
+  rawPayload   Json
+  findings     Finding[]
+
+  @@map("advisories")
+}
+
+model Finding {
+  id           String        @id @default(uuid())
+  dependencyId String
+  advisoryId   String
+  status       FindingStatus
+  firstSeen    DateTime
+  lastSeen     DateTime
+  dependency   Dependency    @relation(fields: [dependencyId], references: [id], onDelete: Cascade)
+  advisory     Advisory      @relation(fields: [advisoryId], references: [id])
+  alerts       Alert[]
+
+  @@unique([dependencyId, advisoryId])
+  @@map("findings")
+}
+
+model ScanRun {
+  id          String     @id @default(uuid())
+  projectId   String
+  status      ScanStatus
+  startedAt   DateTime
+  finishedAt  DateTime?
+  error       String?
+  queried     Int        @default(0)
+  newFindings Int        @default(0)
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, startedAt])
+  @@map("scan_runs")
+}
+
+model Alert {
+  id        String       @id @default(uuid())
+  userId    String
+  findingId String?
+  channel   AlertChannel
+  title     String
+  createdAt DateTime     @default(now())
+  readAt    DateTime?
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  finding   Finding?     @relation(fields: [findingId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("alerts")
+}
+
+model AuditLog {
+  id        String      @id @default(uuid())
+  projectId String
+  actorId   String
+  action    AuditAction
+  createdAt DateTime    @default(now())
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  actor     User        @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@map("audit_logs")
+}
+
+model PackageChangeRequest {
+  id          String         @id @default(uuid())
+  projectId   String
+  requesterId String
+  decidedById String?
+  packageJson Json
+  packageLock Json?
+  status      ApprovalStatus @default(PENDING)
+  createdAt   DateTime       @default(now())
+  decidedAt   DateTime?
+  project     Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requester   User           @relation("ChangeRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  decidedBy   User?          @relation("ChangeDecider", fields: [decidedById], references: [id])
+
+  @@index([projectId, status])
+  @@index([requesterId, createdAt])
+  @@map("package_change_requests")
+}
+
+model LoginOtp {
+  id           String     @id @default(uuid())
+  userId       String
+  purpose      OtpPurpose @default(LOGIN)
+  codeHash     String
+  expiresAt    DateTime
+  attemptCount Int        @default(0)
+  consumedAt   DateTime?
+  createdAt    DateTime   @default(now())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("login_otps")
+}
