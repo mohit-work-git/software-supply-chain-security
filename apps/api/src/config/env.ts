@@ -2,16 +2,31 @@ import "dotenv/config";
 import { z } from "zod";
 
 const DEFAULT_PORT = 3001;
+const DEFAULT_BCRYPT_ROUNDS = 12;
+const MIN_JWT_SECRET_LENGTH = 16;
+const MIN_BCRYPT_ROUNDS = 10;
+const MAX_BCRYPT_ROUNDS = 15;
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(DEFAULT_PORT),
   DATABASE_URL: z.string().min(1),
+  JWT_SECRET: z.string().min(MIN_JWT_SECRET_LENGTH),
+  JWT_EXPIRES_IN: z.string().default("7d"),
+  BCRYPT_ROUNDS: z.coerce
+    .number()
+    .int()
+    .min(MIN_BCRYPT_ROUNDS)
+    .max(MAX_BCRYPT_ROUNDS)
+    .default(DEFAULT_BCRYPT_ROUNDS),
   LOG_LEVEL: z.string().default("info"),
 });
 
 export type Env = {
   port: number;
   databaseUrl: string;
+  jwtSecret: string;
+  jwtExpiresIn: string;
+  bcryptRounds: number;
   logLevel: string;
 };
 
@@ -28,6 +43,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   return {
     port: parsed.data.PORT,
     databaseUrl: parsed.data.DATABASE_URL,
+    jwtSecret: parsed.data.JWT_SECRET,
+    jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
+    bcryptRounds: parsed.data.BCRYPT_ROUNDS,
     logLevel: parsed.data.LOG_LEVEL,
   };
 }

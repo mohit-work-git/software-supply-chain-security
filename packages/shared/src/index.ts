@@ -1,1 +1,28 @@
+export { Ecosystem } from "./enums/ecosystem.js";
+export { MemberRole } from "./enums/member-role.js";
+export { ContributorPackagePermission } from "./enums/contributor-package-permission.js";
+export { ApprovalStatus } from "./enums/approval-status.js";
+export { DependencyScope } from "./enums/dependency-scope.js";
+export { DependencySource } from "./enums/dependency-source.js";
+export { ResolutionStatus } from "./enums/resolution-status.js";
+export { FindingStatus } from "./enums/finding-status.js";
+export { ScanStatus } from "./enums/scan-status.js";
+export { AlertChannel } from "./enums/alert-channel.js";
+export { AuditAction } from "./enums/audit-action.js";
+
 export type { HealthResponseDto } from "./dto/health/health.dto.js";
+export type { RegisterRequestDto } from "./dto/auth/register.dto.js";
+export type {
+  LoginRequestDto,
+  LoginChallengeResponseDto,
+  LoginOtpRequestDto,
+  LoginResponseDto,
+} from "./dto/auth/login.dto.js";
+export type { UserProfileDto } from "./dto/auth/user.dto.js";
+export type {
+  CreateProjectRequestDto,
+  UpdateProjectRequestDto,
+  InviteContributorRequestDto,
+  ProjectMemberDto,
+  ProjectDto,
+} from "./dto/projects/project.dto.js";

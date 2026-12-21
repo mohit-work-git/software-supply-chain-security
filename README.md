@@ -38,11 +38,23 @@ npm run dev
 
 ## Backend
 
-The API currently exposes a health check and is wired to PostgreSQL through Prisma.
+The API stores users and projects in PostgreSQL. Passwords are hashed with bcrypt. Login currently uses a development OTP of `000000` until email delivery is added. Protected routes require `Authorization: Bearer <token>`.
 
 | Method | Path |
 |--------|------|
 | GET | `/api/health` |
+| POST | `/api/auth/register` |
+| POST | `/api/auth/login` |
+| POST | `/api/auth/login/otp` |
+| POST | `/api/auth/logout` |
+| GET | `/api/auth/me` |
+| POST | `/api/projects` |
+| GET | `/api/projects` |
+| GET | `/api/projects/:projectId` |
+| PATCH | `/api/projects/:projectId` |
+| POST | `/api/projects/:projectId/archive` |
+| DELETE | `/api/projects/:projectId` |
+| GET | `/api/projects/:projectId/audit-logs` |
 
 ## Workspace layout
 
@@ -54,10 +66,11 @@ apps/
       app.ts                Express app factory
       index.ts              Process entry
       config/               Env loading
+      crypto/               Password hashing and JWT
       db/                   Prisma client
       logger/               Pino logger
-      middleware/           Errors
-      modules/health/       Health check
+      middleware/           Auth, validation, errors
+      modules/              Auth and project APIs
     tests/
   web/                      React UI
 packages/
