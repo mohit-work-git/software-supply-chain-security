@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { readUserId } from "../../middleware/require-auth.js";
+import type { PackageChangeService } from "../approvals/package-change-service.js";
 import type { DependencyIngestionService } from "../dependencies/ingestion-service.js";
 import type { AuditService } from "../audit/audit-service.js";
 import type { FindingService } from "../findings/finding-service.js";
@@ -10,6 +11,7 @@ import type { ProjectService } from "./project-service.js";
 export type ProjectControllerDependencies = {
   projectService: ProjectService;
   ingestionService: DependencyIngestionService;
+  packageChangeService: PackageChangeService;
   scanService: VulnerabilityScanService;
   findingService: FindingService;
   projectAccess: ProjectAccessService;
@@ -59,6 +61,40 @@ export class ProjectController {
     response.json(project);
   };
 
+  listContributors = async (request: Request, response: Response): Promise<void> => {
+    const members = await this.deps.projectService.listContributors(
+      String(request.params.projectId),
+      readUserId(request),
+    );
+    response.json(members);
+  };
+
+  removeContributor = async (request: Request, response: Response): Promise<void> => {
+    await this.deps.projectService.removeContributor(
+      String(request.params.projectId),
+      readUserId(request),
+      String(request.params.userId),
+    );
+    response.status(204).send();
+  };
+
+  inviteContributor = async (request: Request, response: Response): Promise<void> => {
+    const membership = await this.deps.projectService.inviteContributor(
+      String(request.params.projectId),
+      readUserId(request),
+      request.body.email,
+    );
+    response.status(201).json(membership);
+  };
+
+  rotateInviteKey = async (request: Request, response: Response): Promise<void> => {
+    const invite = await this.deps.projectService.rotateInviteKeyForOwner(
+      String(request.params.projectId),
+      readUserId(request),
+    );
+    response.json(invite);
+  };
+
   listScans = async (request: Request, response: Response): Promise<void> => {
     const scans = await this.deps.scanService.listForUser(
       String(request.params.projectId),
@@ -73,12 +109,49 @@ export class ProjectController {
     response.json(await this.deps.auditService.listForProject(projectId));
   };
 
+  getInviteKey = async (request: Request, response: Response): Promise<void> => {
+    const invite = await this.deps.projectService.getInviteKey(
+      String(request.params.projectId),
+      readUserId(request),
+    );
+    response.json(invite);
+  };
+
+  emailInviteKey = async (request: Request, response: Response): Promise<void> => {
+    const invite = await this.deps.projectService.emailInviteKey(
+      String(request.params.projectId),
+      readUserId(request),
+      request.body.email,
+    );
+    response.status(201).json(invite);
+  };
+
+  joinWithInviteKey = async (request: Request, response: Response): Promise<void> => {
+    const membership = await this.deps.projectService.joinWithInviteKey(
+      readUserId(request),
+      request.body.inviteKey,
+    );
+    response.status(201).json(membership);
+  };
+
   delete = async (request: Request, response: Response): Promise<void> => {
     await this.deps.projectService.delete(
       String(request.params.projectId),
       readUserId(request),
     );
     response.status(204).send();
+  };
+
+  updateManifest = async (request: Request, response: Response): Promise<void> => {
+    const result = await this.deps.packageChangeService.submit(
+      String(request.params.projectId),
+      readUserId(request),
+      {
+        packageJson: request.body.packageJson,
+        packageLock: request.body.packageLock,
+      },
+    );
+    response.status(result.status === "PENDING" ? 202 : 200).json(result);
   };
 
   archive = async (request: Request, response: Response): Promise<void> => {

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 const DEFAULT_PORT = 3001;
 const DEFAULT_BCRYPT_ROUNDS = 12;
+const DEFAULT_RESCAN_INTERVAL_HOURS = 6;
 const MIN_JWT_SECRET_LENGTH = 16;
 const MIN_BCRYPT_ROUNDS = 10;
 const MAX_BCRYPT_ROUNDS = 15;
@@ -18,6 +19,10 @@ const envSchema = z.object({
     .min(MIN_BCRYPT_ROUNDS)
     .max(MAX_BCRYPT_ROUNDS)
     .default(DEFAULT_BCRYPT_ROUNDS),
+  DEFAULT_RESCAN_INTERVAL_HOURS: z.coerce
+    .number()
+    .positive()
+    .default(DEFAULT_RESCAN_INTERVAL_HOURS),
   OSV_BASE_URL: z.string().url().default("https://api.osv.dev"),
   NPM_REGISTRY_URL: z.string().url().default("https://registry.npmjs.org"),
   LOG_LEVEL: z.string().default("info"),
@@ -34,6 +39,7 @@ export type Env = {
   jwtSecret: string;
   jwtExpiresIn: string;
   bcryptRounds: number;
+  rescanIntervalHours: number;
   osvBaseUrl: string;
   npmRegistryUrl: string;
   logLevel: string;
@@ -60,6 +66,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     jwtSecret: parsed.data.JWT_SECRET,
     jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
     bcryptRounds: parsed.data.BCRYPT_ROUNDS,
+    rescanIntervalHours: parsed.data.DEFAULT_RESCAN_INTERVAL_HOURS,
     osvBaseUrl: parsed.data.OSV_BASE_URL,
     npmRegistryUrl: parsed.data.NPM_REGISTRY_URL,
     logLevel: parsed.data.LOG_LEVEL,

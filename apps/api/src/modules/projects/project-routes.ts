@@ -7,9 +7,15 @@ import { validateBody, validateQuery } from "../../middleware/validate.js";
 import {
   importProjectSchema,
   listFindingsQuerySchema,
+  updateManifestSchema,
 } from "../dependencies/dependency-schemas.js";
 import type { ProjectController } from "./project-controller.js";
-import { createProjectSchema, updateProjectSchema } from "./project-schemas.js";
+import {
+  createProjectSchema,
+  inviteContributorSchema,
+  joinProjectSchema,
+  updateProjectSchema,
+} from "./project-schemas.js";
 
 type ProjectRouteDependencies = {
   tokenService: TokenService;
@@ -30,6 +36,12 @@ export function createProjectRouter(deps: ProjectRouteDependencies) {
     validateBody(importProjectSchema),
     asyncHandler(controller.importManifest),
   );
+  router.post(
+    "/join",
+    auth,
+    validateBody(joinProjectSchema),
+    asyncHandler(controller.joinWithInviteKey),
+  );
   router.get("/:projectId", auth, asyncHandler(controller.get));
   router.delete("/:projectId", auth, asyncHandler(controller.delete));
   router.patch(
@@ -37,6 +49,44 @@ export function createProjectRouter(deps: ProjectRouteDependencies) {
     auth,
     validateBody(updateProjectSchema),
     asyncHandler(controller.rename),
+  );
+  router.get(
+    "/:projectId/contributors",
+    auth,
+    asyncHandler(controller.listContributors),
+  );
+  router.post(
+    "/:projectId/contributors",
+    auth,
+    validateBody(inviteContributorSchema),
+    asyncHandler(controller.inviteContributor),
+  );
+  router.delete(
+    "/:projectId/contributors/:userId",
+    auth,
+    asyncHandler(controller.removeContributor),
+  );
+  router.get(
+    "/:projectId/invite-key",
+    auth,
+    asyncHandler(controller.getInviteKey),
+  );
+  router.post(
+    "/:projectId/invite-key/rotate",
+    auth,
+    asyncHandler(controller.rotateInviteKey),
+  );
+  router.post(
+    "/:projectId/invites",
+    auth,
+    validateBody(inviteContributorSchema),
+    asyncHandler(controller.emailInviteKey),
+  );
+  router.put(
+    "/:projectId/manifest",
+    auth,
+    validateBody(updateManifestSchema),
+    asyncHandler(controller.updateManifest),
   );
   router.post("/:projectId/archive", auth, asyncHandler(controller.archive));
   router.get(

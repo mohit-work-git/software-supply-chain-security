@@ -93,6 +93,14 @@ test("import stores direct dependencies with lockfile versions", async () => {
 
     assert.equal(findingsResponse.status, 200);
     assert.ok(Array.isArray(findings));
+    if (findings.length > 0) {
+      assert.ok(
+        server.emails.messages.some(
+          (message) =>
+            message.toEmail === email && message.title.includes("advisory"),
+        ),
+      );
+    }
   } finally {
     await server.close();
     const user = await prisma.user.findUnique({ where: { email } });

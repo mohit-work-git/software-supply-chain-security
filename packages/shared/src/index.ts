@@ -27,6 +27,11 @@ export type {
   ProjectDto,
 } from "./dto/projects/project.dto.js";
 export type {
+  UpdateManifestRequestDto,
+  PackageChangeApprovalDto,
+} from "./dto/approvals/approval.dto.js";
+export type { NotificationInboxDto } from "./dto/notifications/notification.dto.js";
+export type {
   ImportProjectRequestDto,
   ImportProjectResponseDto,
 } from "./dto/dependencies/import.dto.js";
@@ -37,3 +42,4 @@ export type {
   UpdateFindingRequestDto,
   FindingDto,
 } from "./dto/findings/finding.dto.js";
+export type { AlertDto } from "./dto/alerts/alert.dto.js";

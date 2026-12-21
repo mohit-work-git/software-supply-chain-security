@@ -13,7 +13,15 @@ import { prisma } from "./db/prisma.js";
 import { logger } from "./logger/logger.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found-handler.js";
+import { AlertController } from "./modules/alerts/alert-controller.js";
 import { AlertService } from "./modules/alerts/alert-service.js";
+import { createAlertRouter } from "./modules/alerts/alert-routes.js";
+import { ApprovalController } from "./modules/approvals/approval-controller.js";
+import { PackageChangeService } from "./modules/approvals/package-change-service.js";
+import { createApprovalRouter } from "./modules/approvals/approval-routes.js";
+import { NotificationController } from "./modules/notifications/notification-controller.js";
+import { NotificationService } from "./modules/notifications/notification-service.js";
+import { createNotificationRouter } from "./modules/notifications/notification-routes.js";
 import { AuditService } from "./modules/audit/audit-service.js";
 import { AuthController } from "./modules/auth/auth-controller.js";
 import { createAuthRouter } from "./modules/auth/auth-routes.js";
@@ -41,7 +49,7 @@ export function createApp(
   const tokenService = new TokenService(env.jwtSecret, env.jwtExpiresIn);
   const auditService = new AuditService(repositories.auditLogs);
   const projectAccess = new ProjectAccessService(repositories.projects);
-  const alertService = new AlertService();
+  const alertService = new AlertService(repositories.alerts, emailNotificationService);
   const vulnerabilitySource = new OsvVulnerabilitySource(env.osvBaseUrl);
   const findingSynchronizer = new ScanFindingSynchronizer(
     repositories.advisories,
@@ -69,6 +77,17 @@ export function createApp(
     alertService,
     auditService,
   });
+  const packageChangeService = new PackageChangeService({
+    packageChanges: repositories.packageChanges,
+    projectAccess,
+    ingestionService,
+    alertService,
+    auditService,
+  });
+  const notificationService = new NotificationService(
+    alertService,
+    packageChangeService,
+  );
   const findingService = new FindingService(
     repositories.findings,
     projectAccess,
@@ -84,8 +103,10 @@ export function createApp(
   );
   const projectService = new ProjectService({
     projects: repositories.projects,
+    users: repositories.users,
     projectAccess,
     auditService,
+    emailNotificationService,
   });
 
   app.use(helmet());
@@ -106,6 +127,7 @@ export function createApp(
       projectController: new ProjectController({
         projectService,
         ingestionService,
+        packageChangeService,
         scanService,
         findingService,
         projectAccess,
@@ -119,6 +141,26 @@ export function createApp(
       tokenService,
       repositories.users,
       new FindingController(findingService),
+    ),
+  );
+  app.use(
+    "/api/alerts",
+    createAlertRouter(tokenService, repositories.users, new AlertController(alertService)),
+  );
+  app.use(
+    "/api/approvals",
+    createApprovalRouter(
+      tokenService,
+      repositories.users,
+      new ApprovalController(packageChangeService),
+    ),
+  );
+  app.use(
+    "/api/notifications",
+    createNotificationRouter(
+      tokenService,
+      repositories.users,
+      new NotificationController(notificationService),
     ),
   );
 
