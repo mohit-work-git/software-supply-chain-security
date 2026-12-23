@@ -66,13 +66,6 @@ export class AlertService {
       title: target.title,
     });
 
-    await this.alerts.create({
-      userId: target.userId,
-      findingId: target.findingId,
-      channel: AlertChannel.EMAIL,
-      title: target.title,
-    });
-
     try {
       await this.emailNotificationService.send({
         toEmail: target.email,

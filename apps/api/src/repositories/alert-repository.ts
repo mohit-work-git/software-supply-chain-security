@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
-import type { AlertChannel } from "@sscs/shared";
+import { AlertChannel } from "@sscs/shared";
 import { lookupFromNullable, type Lookup } from "./lookup.js";
 import type { AlertRecord } from "./records.js";
 
@@ -20,7 +20,7 @@ export class PrismaAlertRepository implements AlertRepository {
 
   async listForUser(userId: string): Promise<AlertRecord[]> {
     const alerts = await this.prisma.alert.findMany({
-      where: { userId },
+      where: { userId, channel: AlertChannel.IN_APP },
       orderBy: { createdAt: "desc" },
     });
 

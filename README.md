@@ -49,12 +49,12 @@ The `postman/collections` folder is the Git/CLI YAML layout. Postman’s Import 
 1. Start the API (`npm run dev --workspace=@sscs/api`).
 2. In Postman, click **Import** and choose the two JSON files above.
 3. Select the **Local** environment.
-4. Run **Register a user**, then **Log in and send an email OTP**. Paste the 6-digit code from the email into the `otp` environment variable, then run **Verify login OTP**. That request saves `bearerToken`.
+4. Run **Register a user**. Paste the 6-digit code from the email into the `otp` environment variable, then run **Verify registration OTP**. That request creates the account and saves `bearerToken`. Login still works the same way: **Log in and send an email OTP**, paste the new code, then **Verify login OTP**.
 5. Run **Import package.json and optional package-lock.json**. Import saves `projectId`.
 6. Run the remaining project, findings, alerts, and AI requests.
 7. Run **Cleanup** last. Logout, password reset, project deletion, and account deletion revoke access.
 
-Change `email` in the Local environment if that account already exists and you want a fresh user. Invite contributor needs **Register contributor** first. Create a project with `contributorPackagePermission`: `CANNOT_MODIFY`, `APPROVAL_REQUIRED`, or `CAN_MODIFY`.
+Change `email` in the Local environment if that account already exists and you want a fresh user. Invite contributor needs **Register contributor**, then **Verify contributor registration OTP**, first. Create a project with `contributorPackagePermission`: `CANNOT_MODIFY`, `APPROVAL_REQUIRED`, or `CAN_MODIFY`.
 
 Useful scripts:
 
@@ -68,7 +68,7 @@ npm run test
 The API stores users, projects, dependencies, advisories, findings, scans, alerts, and audit logs in PostgreSQL.
 
 - Passwords are hashed with bcrypt. They are never stored or logged in plain text.
-- Login emails a 6-digit OTP. `POST /api/auth/login/otp` then issues a JWT. Protected routes require `Authorization: Bearer <token>`. Logout, password reset, and account deletion revoke existing tokens.
+- Register emails a 6-digit OTP. The account is created only after `POST /api/auth/register/otp` succeeds, which also issues a JWT. Login emails a 6-digit OTP. `POST /api/auth/login/otp` then issues a JWT. Protected routes require `Authorization: Bearer <token>`. Logout, password reset, and account deletion revoke existing tokens.
 - New vulnerability findings and contributor package-change requests create in-app alerts and send the same notice by email.
 - Request bodies are validated at the boundary. Failures return a structured `{ error: { code, message } }`.
 - Logs go through Pino and redact authorization headers, passwords, and tokens.
@@ -78,6 +78,8 @@ Main routes:
 | Method | Path |
 |--------|------|
 | POST | `/api/auth/register` |
+| POST | `/api/auth/register/otp` |
+| POST | `/api/auth/register/otp/resend` |
 | POST | `/api/auth/login` |
 | POST | `/api/auth/login/otp` |
 | POST | `/api/auth/login/otp/resend` |

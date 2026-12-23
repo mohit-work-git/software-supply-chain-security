@@ -12,15 +12,21 @@ import {
   UnauthorizedError,
 } from "../../errors/app-error.js";
 import type { LoginOtpRepository } from "../../repositories/login-otp-repository.js";
+import type { PendingRegistrationRepository } from "../../repositories/pending-registration-repository.js";
 import type { ProjectRepository } from "../../repositories/project-repository.js";
 import type { UserRepository } from "../../repositories/user-repository.js";
 
 const INVALID_OTP_MESSAGE = "Invalid or expired OTP";
+const REGISTER_OTP_CHALLENGE = {
+  requiresOtp: true as const,
+  message: "Enter the OTP sent to your email",
+};
 
 export class AuthService {
   constructor(
     private readonly users: UserRepository,
     private readonly loginOtps: LoginOtpRepository,
+    private readonly pendingRegistrations: PendingRegistrationRepository,
     private readonly passwordHasher: PasswordHasher,
     private readonly tokenService: TokenService,
     private readonly emailNotificationService: INotificationService,
@@ -28,16 +34,78 @@ export class AuthService {
   ) {}
 
   async register(name: string, email: string, password: string) {
-    const existing = await this.users.findByEmail(email);
+    await this.rejectRegisteredEmail(email);
 
-    if (existing.found) {
-      throw new ConflictError("Email is already registered");
+    const otp = createLoginOtp();
+    await this.pendingRegistrations.replace({
+      name,
+      email,
+      passwordHash: await this.passwordHasher.hash(password),
+      codeHash: await this.passwordHasher.hash(otp),
+      expiresAt: loginOtpExpiry(new Date()),
+    });
+    await this.sendRegistrationOtp(email, otp);
+
+    return REGISTER_OTP_CHALLENGE;
+  }
+
+  async verifyRegisterOtp(email: string, otp: string) {
+    const pendingLookup = await this.pendingRegistrations.findByEmail(email);
+
+    if (!pendingLookup.found) {
+      throw new UnauthorizedError(INVALID_OTP_MESSAGE);
     }
 
-    const passwordHash = await this.passwordHasher.hash(password);
-    await this.users.create({ name, email, passwordHash });
+    const pending = pendingLookup.record;
+    if (this.isRegistrationOtpUnusable(pending)) {
+      throw new UnauthorizedError(INVALID_OTP_MESSAGE);
+    }
 
-    return { message: "User registered successfully" };
+    const otpMatches = await this.passwordHasher.verify(otp, pending.codeHash);
+    if (!otpMatches) {
+      await this.pendingRegistrations.incrementAttempts(pending.id);
+      throw new UnauthorizedError(INVALID_OTP_MESSAGE);
+    }
+
+    await this.rejectRegisteredEmail(email);
+
+    const user = await this.users.create({
+      name: pending.name,
+      email: pending.email,
+      passwordHash: pending.passwordHash,
+    });
+    await this.pendingRegistrations.deleteByEmail(email);
+
+    return {
+      token: this.tokenService.sign(user.id, user.tokenVersion),
+    };
+  }
+
+  async resendRegisterOtp(email: string, password: string) {
+    await this.rejectRegisteredEmail(email);
+
+    const pendingLookup = await this.pendingRegistrations.findByEmail(email);
+    if (!pendingLookup.found) {
+      throw new UnauthorizedError("Invalid email or password");
+    }
+
+    const passwordMatches = await this.passwordHasher.verify(
+      password,
+      pendingLookup.record.passwordHash,
+    );
+    if (!passwordMatches) {
+      throw new UnauthorizedError("Invalid email or password");
+    }
+
+    const otp = createLoginOtp();
+    await this.pendingRegistrations.replaceOtp(
+      email,
+      await this.passwordHasher.hash(otp),
+      loginOtpExpiry(new Date()),
+    );
+    await this.sendRegistrationOtp(email, otp);
+
+    return REGISTER_OTP_CHALLENGE;
   }
 
   async login(email: string, password: string) {
@@ -199,5 +267,31 @@ export class AuthService {
       email: user.email,
       createdAt: user.createdAt.toISOString(),
     };
+  }
+
+  private async rejectRegisteredEmail(email: string) {
+    const existing = await this.users.findByEmail(email);
+
+    if (existing.found) {
+      throw new ConflictError("Email is already registered");
+    }
+  }
+
+  private isRegistrationOtpUnusable(pending: {
+    expiresAt: Date;
+    attemptCount: number;
+  }) {
+    return (
+      pending.expiresAt <= new Date() ||
+      pending.attemptCount >= MAX_LOGIN_OTP_ATTEMPTS
+    );
+  }
+
+  private async sendRegistrationOtp(email: string, otp: string) {
+    await this.emailNotificationService.send({
+      toEmail: email,
+      title: "Your registration code",
+      body: `Your registration code is ${otp}. It expires in 10 minutes.`,
+    });
   }
 }

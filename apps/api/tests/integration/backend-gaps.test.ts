@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../../src/db/prisma.js";
-import { loginWithOtp, startTestServer } from "../helpers/http.js";
+import { loginWithOtp, registerAndLogin, startTestServer } from "../helpers/http.js";
 
 const password = "Password123";
 
@@ -11,11 +11,19 @@ test("auth and project gaps reject stale access and expose history", async () =>
   const server = await startTestServer();
 
   try {
-    const ownerToken = await registerAndLogin(server, "Owner", ownerEmail);
+    const ownerToken = await registerAndLogin(
+      server.baseUrl,
+      server.emails,
+      "Owner",
+      ownerEmail,
+      password,
+    );
     const contributorToken = await registerAndLogin(
-      server,
+      server.baseUrl,
+      server.emails,
       "Contributor",
       contributorEmail,
+      password,
     );
     const project = await createProject(server.baseUrl, ownerToken);
 
@@ -178,19 +186,6 @@ test("auth and project gaps reject stale access and expose history", async () =>
     });
   }
 });
-
-async function registerAndLogin(
-  server: Awaited<ReturnType<typeof startTestServer>>,
-  name: string,
-  email: string,
-) {
-  await fetch(`${server.baseUrl}/api/auth/register`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name, email, password }),
-  });
-  return loginWithOtp(server.baseUrl, server.emails, email, password);
-}
 
 async function createProject(baseUrl: string, token: string) {
   const response = await fetch(`${baseUrl}/api/projects`, {

@@ -1,5 +1,10 @@
-import "dotenv/config";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { config, parse } from "dotenv";
 import { z } from "zod";
+
+config();
+fillBlankEnvFromFile(resolve(process.cwd(), ".env"));
 
 const DEFAULT_PORT = 3001;
 const DEFAULT_BCRYPT_ROUNDS = 12;
@@ -60,6 +65,27 @@ export type Env = {
   smtpFrom: string;
 };
 
+export function fillBlankEnvFromFileValues(
+  current: NodeJS.ProcessEnv,
+  fileValues: Record<string, string>,
+): void {
+  for (const [key, value] of Object.entries(fileValues)) {
+    if (!current[key]) {
+      current[key] = value;
+    }
+  }
+}
+
+function fillBlankEnvFromFile(path: string): void {
+  try {
+    fillBlankEnvFromFileValues(process.env, parse(readFileSync(path)));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error;
+    }
+  }
+}
+
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const parsed = envSchema.safeParse(source);
 
@@ -82,7 +108,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     logLevel: parsed.data.LOG_LEVEL,
     geminiApiKey: parsed.data.GEMINI_API_KEY,
     groqApiKey: parsed.data.GROQ_API_KEY,
-    grokApiKey: parsed.data.GROK_API_KEY,
+    grokApiKey: parsed.data.GROK_API_KEY.trim(),
     grokBaseUrl: parsed.data.GROK_BASE_URL,
     grokModel: parsed.data.GROK_MODEL,
     smtpHost: parsed.data.SMTP_HOST,

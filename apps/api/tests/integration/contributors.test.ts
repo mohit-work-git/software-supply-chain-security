@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../../src/db/prisma.js";
-import { loginWithOtp, startTestServer } from "../helpers/http.js";
+import { registerAndLogin, startTestServer } from "../helpers/http.js";
 
 const password = "Password123";
 
@@ -16,12 +16,14 @@ test("contributor package changes follow the project permission", async () => {
       server.emails,
       "Owner",
       ownerEmail,
+      password,
     );
     const contributorToken = await registerAndLogin(
       server.baseUrl,
       server.emails,
       "Contributor",
       contributorEmail,
+      password,
     );
 
     const missingPermission = await fetch(`${server.baseUrl}/api/projects`, {
@@ -101,6 +103,18 @@ test("contributor package changes follow the project permission", async () => {
     );
     assert.equal(approveResponse.status, 200);
 
+    const decidedInboxResponse = await fetch(`${server.baseUrl}/api/notifications`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+    });
+    const decidedInbox = (await decidedInboxResponse.json()) as {
+      approvals: Array<{ id: string; status: string }>;
+    };
+    assert.equal(decidedInboxResponse.status, 200);
+    assert.equal(
+      decidedInbox.approvals.some((approval) => approval.id === pendingBody.approval.id),
+      false,
+    );
+
     const dependenciesResponse = await fetch(
       `${server.baseUrl}/api/projects/${approvalProject.id}/dependencies`,
       { headers: { authorization: `Bearer ${ownerToken}` } },
@@ -123,20 +137,6 @@ test("contributor package changes follow the project permission", async () => {
     });
   }
 });
-
-async function registerAndLogin(
-  baseUrl: string,
-  emails: Parameters<typeof loginWithOtp>[1],
-  name: string,
-  email: string,
-) {
-  await fetch(`${baseUrl}/api/auth/register`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name, email, password }),
-  });
-  return loginWithOtp(baseUrl, emails, email, password);
-}
 
 async function createProject(
   baseUrl: string,

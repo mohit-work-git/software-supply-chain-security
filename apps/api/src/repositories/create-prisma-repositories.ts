@@ -8,12 +8,14 @@ import { PrismaPackageChangeRepository } from "./package-change-repository.js";
 import { PrismaProjectRepository } from "./project-repository.js";
 import { PrismaScanRunRepository } from "./scan-run-repository.js";
 import { PrismaLoginOtpRepository } from "./login-otp-repository.js";
+import { PrismaPendingRegistrationRepository } from "./pending-registration-repository.js";
 import { PrismaUserRepository } from "./user-repository.js";
 
 export function createPrismaRepositories(prisma: PrismaClient) {
   return {
     users: new PrismaUserRepository(prisma),
     loginOtps: new PrismaLoginOtpRepository(prisma),
+    pendingRegistrations: new PrismaPendingRegistrationRepository(prisma),
     projects: new PrismaProjectRepository(prisma),
     dependencies: new PrismaDependencyRepository(prisma),
     advisories: new PrismaAdvisoryRepository(prisma),

@@ -27,6 +27,7 @@ export class GrokAdapter implements IAIService {
   async answerQuestion(facts: InventoryFacts): Promise<string> {
     const prompt = [
       "Answer the inventory question using only the stored project findings.",
+      "Group findings by package and version. Do not repeat the same package version once per advisory.",
       "Do not mention projects that are absent from the payload.",
       JSON.stringify(facts),
     ].join("\n");
@@ -38,12 +39,20 @@ export class GrokAdapter implements IAIService {
     prompt: string,
     fallback: () => Promise<string>,
   ): Promise<string> {
+    const apiKey = this.env.grokApiKey.trim();
+    if (!apiKey.startsWith("xai-")) {
+      logger.error(
+        "GROK_API_KEY is not an xAI key; create one at https://console.x.ai",
+      );
+      return fallback();
+    }
+
     try {
       const response = await fetch(`${this.env.grokBaseUrl}/chat/completions`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          authorization: `Bearer ${this.env.grokApiKey}`,
+          authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
           model: this.env.grokModel,
@@ -53,8 +62,9 @@ export class GrokAdapter implements IAIService {
       });
 
       if (!response.ok) {
+        const reason = await readProviderError(response);
         logger.error(
-          { status: response.status },
+          { status: response.status, reason },
           "Grok request failed; using stored-facts fallback",
         );
         return fallback();
@@ -64,10 +74,29 @@ export class GrokAdapter implements IAIService {
         choices?: Array<{ message?: { content?: string } }>;
       };
       const text = payload.choices?.[0]?.message?.content?.trim();
-      return text || fallback();
+      if (text) {
+        return text;
+      }
+
+      logger.error("Grok returned an empty answer; using stored-facts fallback");
+      return fallback();
     } catch (error) {
       logger.error({ err: error }, "Grok explanation request failed");
       return fallback();
     }
+  }
+}
+
+async function readProviderError(response: Response): Promise<string> {
+  try {
+    const payload = (await response.json()) as {
+      error?: string | { message?: string };
+    };
+    if (typeof payload.error === "string") {
+      return payload.error;
+    }
+    return payload.error?.message ?? "Unknown Grok error";
+  } catch {
+    return "Unknown Grok error";
   }
 }

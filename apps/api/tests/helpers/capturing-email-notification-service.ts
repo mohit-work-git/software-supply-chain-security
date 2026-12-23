@@ -13,16 +13,21 @@ export class CapturingEmailNotificationService implements INotificationService {
   }
 
   lastLoginOtp(email: string): string {
+    return this.lastOtp(email, "Your login code", "login");
+  }
+
+  lastRegisterOtp(email: string): string {
+    return this.lastOtp(email, "Your registration code", "registration");
+  }
+
+  private lastOtp(email: string, title: string, kind: string): string {
     const message = [...this.messages]
       .reverse()
-      .find(
-        (candidate) =>
-          candidate.toEmail === email && candidate.title === "Your login code",
-      );
+      .find((candidate) => candidate.toEmail === email && candidate.title === title);
 
     const otp = message?.body.match(LOGIN_OTP_PATTERN)?.[1];
     if (!otp) {
-      throw new Error(`No login OTP was emailed to ${email}`);
+      throw new Error(`No ${kind} OTP was emailed to ${email}`);
     }
 
     return otp;

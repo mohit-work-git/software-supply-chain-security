@@ -22,6 +22,16 @@ export function createAuthRouter(
   const auth = requireAuth(tokenService, users);
 
   router.post("/register", validateBody(registerSchema), asyncHandler(controller.register));
+  router.post(
+    "/register/otp",
+    validateBody(loginOtpSchema),
+    asyncHandler(controller.verifyRegisterOtp),
+  );
+  router.post(
+    "/register/otp/resend",
+    validateBody(loginSchema),
+    asyncHandler(controller.resendRegisterOtp),
+  );
   router.post("/login", validateBody(loginSchema), asyncHandler(controller.login));
   router.post(
     "/login/otp",

@@ -105,7 +105,7 @@ export class ProjectController {
 
   listAuditLogs = async (request: Request, response: Response): Promise<void> => {
     const projectId = String(request.params.projectId);
-    await this.deps.projectAccess.requireOwner(projectId, readUserId(request));
+    await this.deps.projectAccess.requireMember(projectId, readUserId(request));
     response.json(await this.deps.auditService.listForProject(projectId));
   };
 

@@ -16,8 +16,9 @@ export type NewDependency = {
 };
 
 export interface DependencyRepository {
-  markCurrentAsHistorical(projectId: string): Promise<void>;
-  createCurrent(dependency: NewDependency): Promise<void>;
+  createCurrent(dependency: NewDependency): Promise<DependencyRecord>;
+  updateCurrent(dependencyId: string, dependency: NewDependency): Promise<DependencyRecord>;
+  markMissingAsHistorical(projectId: string, currentIds: string[]): Promise<void>;
   listCurrent(projectId: string): Promise<DependencyRecord[]>;
   listResolvedCurrent(projectId: string): Promise<ResolvedDependencyRecord[]>;
 }
@@ -25,19 +26,46 @@ export interface DependencyRepository {
 export class PrismaDependencyRepository implements DependencyRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async markCurrentAsHistorical(projectId: string): Promise<void> {
-    await this.prisma.dependency.updateMany({
-      where: { projectId, isCurrent: true },
-      data: { isCurrent: false },
-    });
-  }
-
-  async createCurrent(dependency: NewDependency): Promise<void> {
-    await this.prisma.dependency.create({
+  async createCurrent(dependency: NewDependency): Promise<DependencyRecord> {
+    const created = await this.prisma.dependency.create({
       data: {
         ...dependency,
         isCurrent: true,
       },
+    });
+
+    return toDependencyRecord(created);
+  }
+
+  async updateCurrent(
+    dependencyId: string,
+    dependency: NewDependency,
+  ): Promise<DependencyRecord> {
+    const updated = await this.prisma.dependency.update({
+      where: { id: dependencyId },
+      data: {
+        declaredRange: dependency.declaredRange,
+        resolvedVersion: dependency.resolvedVersion,
+        source: dependency.source,
+        resolutionStatus: dependency.resolutionStatus,
+        isCurrent: true,
+      },
+    });
+
+    return toDependencyRecord(updated);
+  }
+
+  async markMissingAsHistorical(
+    projectId: string,
+    currentIds: string[],
+  ): Promise<void> {
+    await this.prisma.dependency.updateMany({
+      where: {
+        projectId,
+        isCurrent: true,
+        id: { notIn: currentIds },
+      },
+      data: { isCurrent: false },
     });
   }
 

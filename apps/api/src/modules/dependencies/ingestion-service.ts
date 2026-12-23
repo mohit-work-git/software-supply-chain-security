@@ -76,8 +76,6 @@ export class DependencyIngestionService {
     }
 
     const parsed = parseManifest(packageJson);
-    await this.deps.dependencies.markCurrentAsHistorical(projectId);
-
     const counts = await this.storeDependencies({
       projectId: projectLookup.record.id,
       owner: projectLookup.record.owner,
@@ -116,24 +114,29 @@ export class DependencyIngestionService {
     parsed: ParsedDependency[];
     packageLock?: Record<string, unknown>;
   }) {
+    const current = await this.deps.dependencies.listCurrent(input.projectId);
+    const keptIds: string[] = [];
     let resolved = 0;
     let unresolved = 0;
 
     for (const dependency of input.parsed) {
-      const wasResolved = await this.storeOneDependency({
+      const stored = await this.storeOneDependency({
         projectId: input.projectId,
         owner: input.owner,
         dependency,
         packageLock: input.packageLock,
+        current,
       });
+      keptIds.push(stored.id);
 
-      if (wasResolved) {
+      if (stored.resolved) {
         resolved += 1;
       } else {
         unresolved += 1;
       }
     }
 
+    await this.deps.dependencies.markMissingAsHistorical(input.projectId, keptIds);
     return { resolved, unresolved };
   }
 
@@ -142,14 +145,19 @@ export class DependencyIngestionService {
     owner: ProjectOwner;
     dependency: ParsedDependency;
     packageLock?: Record<string, unknown>;
-  }): Promise<boolean> {
+    current: Array<{
+      id: string;
+      packageName: string;
+      scope: ParsedDependency["scope"];
+      resolutionStatus: string;
+    }>;
+  }): Promise<{ id: string; resolved: boolean }> {
     const resolution = await this.deps.versionResolution.resolve(
       input.dependency.packageName,
       input.dependency.declaredRange,
       input.packageLock,
     );
-
-    await this.deps.dependencies.createCurrent({
+    const storedDependency = {
       projectId: input.projectId,
       packageName: input.dependency.packageName,
       scope: input.dependency.scope,
@@ -157,18 +165,32 @@ export class DependencyIngestionService {
       resolvedVersion: resolution.resolvedVersion,
       source: resolution.source,
       resolutionStatus: resolution.resolutionStatus,
-    });
+    };
+    const existing = input.current.find(
+      (candidate) =>
+        candidate.packageName === input.dependency.packageName &&
+        candidate.scope === input.dependency.scope,
+    );
+    const saved = existing
+      ? await this.deps.dependencies.updateCurrent(existing.id, storedDependency)
+      : await this.deps.dependencies.createCurrent(storedDependency);
+    const isResolved = resolution.resolutionStatus === ResolutionStatus.RESOLVED;
 
-    if (resolution.resolutionStatus === ResolutionStatus.RESOLVED) {
-      return true;
+    if (isResolved) {
+      return { id: saved.id, resolved: true };
     }
 
-    await this.deps.alertService.notifyUnresolved({
-      userId: input.owner.id,
-      email: input.owner.email,
-      title: `Could not resolve ${input.dependency.packageName} ${input.dependency.declaredRange}`,
-    });
-    return false;
+    const wasAlreadyUnresolved =
+      existing?.resolutionStatus === ResolutionStatus.UNRESOLVED;
+    if (!wasAlreadyUnresolved) {
+      await this.deps.alertService.notifyUnresolved({
+        userId: input.owner.id,
+        email: input.owner.email,
+        title: `Could not resolve ${input.dependency.packageName} ${input.dependency.declaredRange}`,
+      });
+    }
+
+    return { id: saved.id, resolved: false };
   }
 
   private async findOrCreateProject(input: {

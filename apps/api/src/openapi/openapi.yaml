@@ -6,8 +6,10 @@ info:
     Imports npm manifests, resolves exact versions, scans them against OSV, and
     stores findings, alerts, and scan history in PostgreSQL.
 
-    Login sends a 6-digit OTP to the user's email. `POST /api/auth/login/otp` then
-    returns the JWT. Protected routes require `Authorization: Bearer <token>`.
+    Register emails a 6-digit OTP and creates the account only after
+    `POST /api/auth/register/otp` succeeds. Login sends a 6-digit OTP to the
+    user's email. `POST /api/auth/login/otp` then returns the JWT. Protected
+    routes require `Authorization: Bearer <token>`.
     Failures return `{ "error": { "code": "...", "message": "..." } }`.
 servers:
   - url: http://localhost:3001
@@ -42,7 +44,10 @@ paths:
     post:
       tags: [Auth]
       operationId: registerUser
-      summary: Register a user
+      summary: Start registration and send an email OTP
+      description: |
+        Stores a pending registration and emails a 6-digit code. The user is
+        created only after `POST /api/auth/register/otp` succeeds.
       security: []
       requestBody:
         required: true
@@ -55,18 +60,76 @@ paths:
               email: owner@example.com
               password: Password123
       responses:
-        "201":
-          description: User created
+        "200":
+          description: OTP sent to the user's email
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RegisterResponse"
+                $ref: "#/components/schemas/RegisterChallengeResponse"
               example:
-                message: User registered successfully
+                requiresOtp: true
+                message: Enter the OTP sent to your email
         "400":
           $ref: "#/components/responses/ValidationError"
         "409":
           $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/EmailDeliveryFailed"
+  /api/auth/register/otp:
+    post:
+      tags: [Auth]
+      operationId: verifyRegisterOtp
+      summary: Verify the registration OTP and create the account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginOtpRequest"
+            example:
+              email: owner@example.com
+              otp: "123456"
+      responses:
+        "200":
+          description: Account created and JWT issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/auth/register/otp/resend:
+    post:
+      tags: [Auth]
+      operationId: resendRegisterOtp
+      summary: Resend the registration OTP
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: A new registration OTP was sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterChallengeResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/EmailDeliveryFailed"
   /api/auth/login:
     post:
       tags: [Auth]
@@ -93,6 +156,8 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "502":
+          $ref: "#/components/responses/EmailDeliveryFailed"
   /api/auth/login/otp:
     post:
       tags: [Auth]
@@ -142,6 +207,8 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "502":
+          $ref: "#/components/responses/EmailDeliveryFailed"
   /api/auth/password/forgot:
     post:
       tags: [Auth]
@@ -163,6 +230,8 @@ paths:
                 $ref: "#/components/schemas/MessageResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
+        "502":
+          $ref: "#/components/responses/EmailDeliveryFailed"
   /api/auth/password/reset:
     post:
       tags: [Auth]
@@ -526,7 +595,10 @@ paths:
       tags: [Projects]
       operationId: emailProjectInvite
       summary: Email the project invite key
-      description: Only the owner can send the invite. The recipient joins later with the key.
+      description: |
+        Only the owner can send the invite. The recipient joins later with the key.
+        If SMTP delivery fails outside production, the API logs the email and still
+        returns the invite key.
       parameters:
         - $ref: "#/components/parameters/ProjectId"
       requestBody:
@@ -552,6 +624,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/EmailDeliveryFailed"
   /api/projects/{projectId}/manifest:
     put:
       tags: [Projects]
@@ -678,7 +752,7 @@ paths:
       tags: [Projects]
       operationId: listProjectAuditLogs
       summary: List project audit logs
-      description: Only the project owner can read audit logs.
+      description: Project members can read audit logs.
       parameters:
         - $ref: "#/components/parameters/ProjectId"
       responses:
@@ -692,8 +766,6 @@ paths:
                   $ref: "#/components/schemas/AuditLog"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/projects/{projectId}/findings:
@@ -791,10 +863,10 @@ paths:
     get:
       tags: [Alerts]
       operationId: listNotifications
-      summary: List alerts and package-change approvals
+      summary: List alerts and pending package-change approvals
       responses:
         "200":
-          description: Inbox with alerts and approvals
+          description: Inbox with alerts and pending approvals
           content:
             application/json:
               schema:
@@ -849,10 +921,14 @@ paths:
     get:
       tags: [Alerts]
       operationId: listAlerts
-      summary: List alerts for the authenticated user
+      summary: List in-app alerts for the authenticated user
+      description: |
+        Returns one inbox item per notification. Email delivery does not create a
+        second alert row. Re-importing the same dependency does not create a new
+        advisory alert for a finding that already exists.
       responses:
         "200":
-          description: Alerts newest first
+          description: In-app alerts newest first
           content:
             application/json:
               schema:
@@ -991,6 +1067,16 @@ components:
             error:
               code: CONFLICT
               message: Email is already registered
+    EmailDeliveryFailed:
+      description: SMTP is configured but the message could not be delivered
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: EMAIL_DELIVERY_FAILED
+              message: Could not send email
   schemas:
     ErrorResponse:
       type: object
@@ -1008,6 +1094,7 @@ components:
                 - FORBIDDEN
                 - NOT_FOUND
                 - CONFLICT
+                - EMAIL_DELIVERY_FAILED
                 - INTERNAL_ERROR
             message:
               type: string
@@ -1040,13 +1127,16 @@ components:
       properties:
         message:
           type: string
-    RegisterResponse:
+    RegisterChallengeResponse:
       type: object
-      required: [message]
+      required: [requiresOtp, message]
       properties:
+        requiresOtp:
+          type: boolean
+          example: true
         message:
           type: string
-          example: User registered successfully
+          example: Enter the OTP sent to your email
     LoginRequest:
       type: object
       required: [email, password]

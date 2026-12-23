@@ -105,6 +105,7 @@ export function createApp(
   const authService = new AuthService(
     repositories.users,
     repositories.loginOtps,
+    repositories.pendingRegistrations,
     passwordHasher,
     tokenService,
     emailNotificationService,

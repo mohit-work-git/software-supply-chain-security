@@ -11,7 +11,11 @@ export { AlertChannel } from "./enums/alert-channel.js";
 export { AuditAction } from "./enums/audit-action.js";
 
 export type { HealthResponseDto } from "./dto/health/health.dto.js";
-export type { RegisterRequestDto } from "./dto/auth/register.dto.js";
+export type {
+  RegisterRequestDto,
+  RegisterChallengeResponseDto,
+  RegisterOtpRequestDto,
+} from "./dto/auth/register.dto.js";
 export type {
   LoginRequestDto,
   LoginChallengeResponseDto,

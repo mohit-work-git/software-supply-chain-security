@@ -33,6 +33,51 @@ export async function readJson(response: Response): Promise<unknown> {
   return response.json();
 }
 
+export async function registerWithOtp(
+  baseUrl: string,
+  emails: CapturingEmailNotificationService,
+  name: string,
+  email: string,
+  password: string,
+): Promise<string> {
+  const registerResponse = await fetch(`${baseUrl}/api/auth/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name, email, password }),
+  });
+  const registerBody = (await registerResponse.json()) as { requiresOtp?: boolean };
+
+  if (registerResponse.status !== 200 || registerBody.requiresOtp !== true) {
+    throw new Error(`Register challenge failed with status ${registerResponse.status}`);
+  }
+
+  const otpResponse = await fetch(`${baseUrl}/api/auth/register/otp`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, otp: emails.lastRegisterOtp(email) }),
+  });
+  const otpBody = (await otpResponse.json()) as { token?: string };
+
+  if (otpResponse.status !== 200 || !otpBody.token) {
+    throw new Error(
+      `Registration OTP verification failed with status ${otpResponse.status}`,
+    );
+  }
+
+  return otpBody.token;
+}
+
+export async function registerAndLogin(
+  baseUrl: string,
+  emails: CapturingEmailNotificationService,
+  name: string,
+  email: string,
+  password: string,
+): Promise<string> {
+  await registerWithOtp(baseUrl, emails, name, email, password);
+  return loginWithOtp(baseUrl, emails, email, password);
+}
+
 export async function loginWithOtp(
   baseUrl: string,
   emails: CapturingEmailNotificationService,

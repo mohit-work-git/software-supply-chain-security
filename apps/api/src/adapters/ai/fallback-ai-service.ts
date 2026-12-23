@@ -29,15 +29,52 @@ export class FallbackAiService implements IAIService {
       return "None of your projects have an open finding that matches that question.";
     }
 
-    const lines = matches.map((project) => {
-      const packages = project.openFindings
-        .map((finding) => `${finding.packageName} ${finding.installedVersion}`)
-        .join(", ");
-      return `${project.name}: ${packages}`;
-    });
-
-    return `Projects with matching open findings: ${lines.join("; ")}.`;
+    return matches.map(formatProjectFindings).join("\n\n");
   }
+}
+
+function formatProjectFindings(
+  project: InventoryFacts["projects"][number],
+): string {
+  const packages = groupFindingsByPackage(project.openFindings);
+  const lines = packages.map((entry) => {
+    const advisories = entry.findings
+      .map((finding) => `  - ${finding.osvId}: ${finding.summary}`)
+      .join("\n");
+    return `- ${entry.packageName} ${entry.installedVersion}\n${advisories}`;
+  });
+
+  return `${project.name}\n${lines.join("\n")}`;
+}
+
+function groupFindingsByPackage(
+  findings: InventoryFacts["projects"][number]["openFindings"],
+) {
+  const groups = new Map<
+    string,
+    {
+      packageName: string;
+      installedVersion: string;
+      findings: typeof findings;
+    }
+  >();
+
+  for (const finding of findings) {
+    const key = `${finding.packageName}@${finding.installedVersion}`;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.findings.push(finding);
+      continue;
+    }
+
+    groups.set(key, {
+      packageName: finding.packageName,
+      installedVersion: finding.installedVersion,
+      findings: [finding],
+    });
+  }
+
+  return [...groups.values()];
 }
 
 export function buildFixNote(fixedVersion: string | null): string {

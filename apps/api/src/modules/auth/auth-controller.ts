@@ -11,7 +11,23 @@ export class AuthController {
       request.body.email,
       request.body.password,
     );
-    response.status(201).json(result);
+    response.json(result);
+  };
+
+  verifyRegisterOtp = async (request: Request, response: Response): Promise<void> => {
+    const result = await this.authService.verifyRegisterOtp(
+      request.body.email,
+      request.body.otp,
+    );
+    response.json(result);
+  };
+
+  resendRegisterOtp = async (request: Request, response: Response): Promise<void> => {
+    const result = await this.authService.resendRegisterOtp(
+      request.body.email,
+      request.body.password,
+    );
+    response.json(result);
   };
 
   login = async (request: Request, response: Response): Promise<void> => {

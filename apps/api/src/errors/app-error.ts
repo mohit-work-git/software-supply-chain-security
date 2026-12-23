@@ -44,3 +44,10 @@ export class ConflictError extends AppError {
     this.name = "ConflictError";
   }
 }
+
+export class EmailDeliveryError extends AppError {
+  constructor(message = "Could not send email") {
+    super(502, "EMAIL_DELIVERY_FAILED", message);
+    this.name = "EmailDeliveryError";
+  }
+}
