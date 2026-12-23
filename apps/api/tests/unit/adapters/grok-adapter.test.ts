@@ -23,6 +23,7 @@ const ENV: Env = {
   smtpUser: "",
   smtpPass: "",
   smtpFrom: "",
+  cronSecret: "",
 };
 
 test("inventory chat still returns stored findings when Grok cannot be used", async () => {

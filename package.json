@@ -9,7 +9,12 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
-    "test": "turbo run test"
+    "test": "turbo run test",
+    "postinstall": "prisma generate --schema apps/api/prisma/schema.prisma",
+    "vercel-build": "npm run prisma:generate --workspace=@sscs/api && npm run prisma:migrate:deploy --workspace=@sscs/api && npm run build"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "devDependencies": {
     "turbo": "^2.11.15"

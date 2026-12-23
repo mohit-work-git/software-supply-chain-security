@@ -41,6 +41,7 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional().default(""),
   SMTP_PASS: z.string().optional().default(""),
   SMTP_FROM: z.string().optional().default(""),
+  CRON_SECRET: z.string().optional().default(""),
 });
 
 export type Env = {
@@ -63,6 +64,7 @@ export type Env = {
   smtpUser: string;
   smtpPass: string;
   smtpFrom: string;
+  cronSecret: string;
 };
 
 export function fillBlankEnvFromFileValues(
@@ -116,6 +118,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     smtpUser: parsed.data.SMTP_USER,
     smtpPass: parsed.data.SMTP_PASS,
     smtpFrom: parsed.data.SMTP_FROM,
+    cronSecret: parsed.data.CRON_SECRET,
   };
 }
 

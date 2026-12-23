@@ -113,8 +113,21 @@ Main routes:
 | GET | `/api/alerts` |
 | POST | `/api/alerts/:alertId/read` |
 | POST | `/api/ai/query` |
+| GET | `/api/jobs/rescan` |
 
-A scheduled job rescans active projects every `DEFAULT_RESCAN_INTERVAL_HOURS` (default 6) using stored versions.
+A scheduled job rescans active projects every `DEFAULT_RESCAN_INTERVAL_HOURS` (default 6) using stored versions. On Vercel, that in-process job is replaced by a daily cron call to `GET /api/jobs/rescan`, which requires `Authorization: Bearer <CRON_SECRET>`. Hobby plans allow one cron run per day. Change the schedule in `vercel.json` to `0 */6 * * *` on Pro if you want the 6-hour interval.
+
+## Vercel
+
+The repository deploys as one Vercel project. The web app is served from `apps/web/dist`, and `/api/*` is handled by the Express app as a Vercel Function.
+
+1. Create a Vercel project from this repository. Leave the Root Directory as the repository root.
+2. Set these environment variables before the first deploy: `DATABASE_URL`, `JWT_SECRET`, `CRON_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, and `GROK_API_KEY` if you want live AI explanations.
+3. Use a pooled PostgreSQL URL, such as the Neon pooler, for `DATABASE_URL`.
+4. Deploy. The build generates Prisma Client, runs `prisma migrate deploy`, and builds the shared package, API, and web app.
+5. Open `/api/health` on the deployment URL and confirm it returns `"status": "ok"`.
+
+Package import and project scans can take longer than the Hobby function time limit. Use a plan that allows the 60-second function duration set in `vercel.json` when those requests need more than 10 seconds.
 
 Finding explanations and inventory questions use Grok when `GROK_API_KEY` is set. Official xAI keys start with `xai-` and are created at [console.x.ai](https://console.x.ai). If the Grok call fails, the API falls back to an explanation built from stored advisory facts.
 
@@ -127,6 +140,7 @@ apps/
     src/
       app.ts                Express app factory
       index.ts              Process entry
+      serverless.ts         Vercel Express export
       config/               Env loading
       crypto/               Password hashing and JWT
       db/                   Prisma client

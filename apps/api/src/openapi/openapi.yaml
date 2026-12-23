@@ -21,6 +21,7 @@ tags:
   - name: Findings
   - name: Alerts
   - name: AI
+  - name: Jobs
 security:
   - bearerAuth: []
 paths:
@@ -40,6 +41,32 @@ paths:
               example:
                 status: ok
                 service: sscs-api
+  /api/jobs/rescan:
+    get:
+      tags: [Jobs]
+      operationId: rescanActiveProjects
+      summary: Rescan active projects from stored versions
+      description: |
+        Vercel Cron calls this route with `Authorization: Bearer <CRON_SECRET>`.
+        The route returns 401 when the secret is missing or does not match.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Active projects were scanned
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+              example:
+                status: ok
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/auth/register:
     post:
       tags: [Auth]

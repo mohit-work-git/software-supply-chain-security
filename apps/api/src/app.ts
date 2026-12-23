@@ -11,6 +11,7 @@ import { env } from "./config/env.js";
 import { PasswordHasher } from "./crypto/password-hasher.js";
 import { TokenService } from "./crypto/token-service.js";
 import { prisma } from "./db/prisma.js";
+import { RescanJob } from "./jobs/rescan-job.js";
 import { logger } from "./logger/logger.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found-handler.js";
@@ -36,6 +37,8 @@ import { FindingController } from "./modules/findings/finding-controller.js";
 import { FindingService } from "./modules/findings/finding-service.js";
 import { createFindingRouter } from "./modules/findings/finding-routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
+import { JobController } from "./modules/jobs/job-controller.js";
+import { createJobRouter } from "./modules/jobs/job-routes.js";
 import { ProjectAccessService } from "./modules/projects/project-access.js";
 import { ProjectController } from "./modules/projects/project-controller.js";
 import { createProjectRouter } from "./modules/projects/project-routes.js";
@@ -125,6 +128,15 @@ export function createApp(
   app.use(pinoHttp({ logger }));
 
   app.use("/api/health", healthRouter);
+  app.use(
+    "/api/jobs",
+    createJobRouter(
+      new JobController(
+        new RescanJob(repositories.projects, scanService, env.rescanIntervalHours),
+        env.cronSecret,
+      ),
+    ),
+  );
   app.use(
     "/api/auth",
     createAuthRouter(new AuthController(authService), tokenService, repositories.users),
