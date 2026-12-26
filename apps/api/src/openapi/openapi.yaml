@@ -406,8 +406,9 @@ paths:
       summary: Import package.json and optional package-lock.json
       description: |
         Creates the project if the owner does not already have one with that name.
-        Direct dependencies are resolved from the lockfile when present, otherwise
-        from the npm registry. Unresolved packages are stored and never sent to OSV.
+        Direct dependencies and lockfile graph packages are resolved from the
+        lockfile when present, otherwise from the npm registry. Unresolved
+        packages are stored and never sent to OSV.
         A scan runs after import.
       requestBody:
         required: true
@@ -1603,6 +1604,7 @@ components:
       required:
         - id
         - packageName
+        - installPath
         - scope
         - declaredRange
         - resolvedVersion
@@ -1613,6 +1615,8 @@ components:
           type: string
           format: uuid
         packageName:
+          type: string
+        installPath:
           type: string
         scope:
           $ref: "#/components/schemas/DependencyScope"

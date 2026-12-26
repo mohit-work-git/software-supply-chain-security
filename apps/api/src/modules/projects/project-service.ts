@@ -67,7 +67,9 @@ export class ProjectService {
 
   async rename(projectId: string, userId: string, name: string) {
     await this.deps.projectAccess.requireWritableOwner(projectId, userId);
-    return this.toProjectDto(await this.deps.projects.rename(projectId, name));
+    const renamed = await this.deps.projects.rename(projectId, name);
+    await this.deps.auditService.record(projectId, userId, AuditAction.PROJECT_RENAMED);
+    return this.toProjectDto(renamed);
   }
 
   async inviteContributor(projectId: string, ownerId: string, email: string) {
@@ -112,6 +114,7 @@ export class ProjectService {
       throw new ForbiddenError(ERROR_MESSAGES.OWNER_CANNOT_BE_REMOVED);
     }
     await this.deps.projects.removeMember(projectId, contributorId);
+    await this.deps.auditService.record(projectId, ownerId, AuditAction.CONTRIBUTOR_REMOVED);
   }
 
   async getInviteKey(projectId: string, ownerId: string) {
@@ -128,6 +131,7 @@ export class ProjectService {
   async rotateInviteKeyForOwner(projectId: string, ownerId: string) {
     const access = await this.deps.projectAccess.requireWritableOwner(projectId, ownerId);
     const invite = await this.rotateInviteKey(projectId);
+    await this.deps.auditService.record(projectId, ownerId, AuditAction.INVITE_KEY_ROTATED);
     return {
       projectId,
       projectName: access.name,
@@ -183,7 +187,9 @@ export class ProjectService {
 
   async archive(projectId: string, userId: string) {
     await this.deps.projectAccess.requireWritableOwner(projectId, userId);
-    return this.toProjectDto(await this.deps.projects.archive(projectId));
+    const archived = await this.deps.projects.archive(projectId);
+    await this.deps.auditService.record(projectId, userId, AuditAction.PROJECT_ARCHIVED);
+    return this.toProjectDto(archived);
   }
 
   async delete(projectId: string, userId: string) {

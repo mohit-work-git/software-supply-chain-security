@@ -8,7 +8,7 @@ test("parseManifest reads production and development dependencies", () => {
     devDependencies: { typescript: "^5.8.3" },
   });
   assert.deepEqual(parsed, [
-    { packageName: "lodash", scope: "PROD", declaredRange: "^4.17.21" },
-    { packageName: "typescript", scope: "DEV", declaredRange: "^5.8.3" },
+    { packageName: "lodash", installPath: "lodash", scope: "PROD", declaredRange: "^4.17.21" },
+    { packageName: "typescript", installPath: "typescript", scope: "DEV", declaredRange: "^5.8.3" },
   ]);
 });

@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
-import { FakeVulnerabilitySource, lodashAdvisory } from "../helpers/in-memory-registry-and-osv.js";
+import {
+  FakeVulnerabilitySource,
+  lodashAdvisory,
+} from "../helpers/in-memory-registry-and-osv.js";
+import { found, missing } from "../../src/repositories/lookup.js";
 import { jsonAuth, registerWithOtp, startTestServer } from "../helpers/http.js";
 
 const fixturesDir = path.join(process.cwd(), "tests/fixtures/manifests");
@@ -117,6 +121,55 @@ test("OSV failure records a failed scan", async () => {
       })
     ).json()) as { items: Array<{ status: string }> };
     assert.equal(scans.items[0]?.status, "FAILED");
+  } finally {
+    await server.close();
+  }
+});
+
+test("import scans nested lockfile packages", async () => {
+  const email = `nested-${Date.now()}@test.com`;
+  const server = await startTestServer({
+    vulnerabilitySource: new FakeVulnerabilitySource({
+      ms: [
+        {
+          osvId: "GHSA-TEST-MS",
+          summary: "Nested advisory",
+          aliases: [],
+          severity: found("LOW"),
+          fixedVersion: missing,
+          rawPayload: { id: "GHSA-TEST-MS" },
+        },
+      ],
+    }),
+  });
+
+  try {
+    const token = await registerWithOtp(server.baseUrl, server.emails, "Owner", email, "Password123");
+    const importResponse = await fetch(`${server.baseUrl}/api/projects/import`, {
+      method: "POST",
+      headers: jsonAuth(token),
+      body: JSON.stringify({
+        name: `nested-${Date.now()}`,
+        packageJson: { dependencies: { lodash: "^4.17.21" } },
+        packageLock: {
+          packages: {
+            "node_modules/lodash": { version: "4.17.21" },
+            "node_modules/lodash/node_modules/ms": { version: "2.0.0" },
+          },
+        },
+      }),
+    });
+    const imported = (await importResponse.json()) as { projectId: string; imported: number };
+    assert.equal(importResponse.status, 201);
+    assert.equal(imported.imported, 2);
+
+    const findings = (await (
+      await fetch(`${server.baseUrl}/api/projects/${imported.projectId}/findings`, {
+        headers: { authorization: `Bearer ${token}` },
+      })
+    ).json()) as { items: Array<{ osvId: string; packageName: string }> };
+    assert.equal(findings.items[0]?.packageName, "ms");
+    assert.equal(findings.items[0]?.osvId, "GHSA-TEST-MS");
   } finally {
     await server.close();
   }

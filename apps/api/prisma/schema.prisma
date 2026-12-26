@@ -72,9 +72,13 @@ enum AuditAction {
   FINDING_IGNORED
   FINDING_FIXED
   CONTRIBUTOR_INVITED
+  CONTRIBUTOR_REMOVED
   PACKAGE_CHANGE_REQUESTED
   PACKAGE_CHANGE_APPROVED
   PACKAGE_CHANGE_REJECTED
+  PROJECT_RENAMED
+  PROJECT_ARCHIVED
+  INVITE_KEY_ROTATED
 }
 
 model User {
@@ -133,6 +137,7 @@ model Dependency {
   id               String            @id @default(uuid())
   projectId        String
   packageName      String
+  installPath      String
   scope            DependencyScope
   declaredRange    String
   resolvedVersion  String?

@@ -3,12 +3,13 @@ import { found, missing, type Lookup } from "../../repositories/lookup.js";
 export function readLockfileVersion(
   packageLock: Record<string, unknown> | undefined,
   packageName: string,
+  installPath = `node_modules/${packageName}`,
 ): Lookup<string> {
   if (!packageLock) {
     return missing;
   }
 
-  const packagesVersion = readVersionEntry(packageLock.packages, `node_modules/${packageName}`);
+  const packagesVersion = readVersionEntry(packageLock.packages, installPath);
   if (packagesVersion.found) {
     return packagesVersion;
   }

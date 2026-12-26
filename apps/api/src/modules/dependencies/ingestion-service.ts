@@ -20,6 +20,7 @@ import type { AlertService } from "../alerts/alert-service.js";
 import type { AuditService } from "../audit/audit-service.js";
 import type { VulnerabilityScanService } from "../scans/scan-service.js";
 import { ALERT_TITLES } from "./dependency-constants.js";
+import { collectManifestDependencies } from "./lockfile-graph.js";
 import { parseManifest, type ParsedDependency } from "./manifest-parser.js";
 import type { VersionResolutionService } from "./version-resolution-service.js";
 
@@ -128,7 +129,7 @@ export class DependencyIngestionService {
       throw new ForbiddenError(ERROR_MESSAGES.ARCHIVED_PROJECT);
     }
 
-    const parsed = parseManifest(input.packageJson);
+    const parsed = collectManifestDependencies(parseManifest(input.packageJson), input.packageLock);
     return {
       projectId: projectLookup.record.id,
       actorId: input.actorId,
@@ -176,6 +177,7 @@ export class DependencyIngestionService {
         items: page.items.map((dependency) => ({
           id: dependency.id,
           packageName: dependency.packageName,
+          installPath: dependency.installPath,
           scope: dependency.scope,
           declaredRange: dependency.declaredRange,
           resolvedVersion: dependency.resolvedVersion,
@@ -194,11 +196,12 @@ export class DependencyIngestionService {
   ) {
     return mapWithConcurrency(parsed, OUTBOUND_CONCURRENCY, async (dependency) => ({
       dependency,
-      resolution: await this.deps.versionResolution.resolve(
-        dependency.packageName,
-        dependency.declaredRange,
+      resolution: await this.deps.versionResolution.resolve({
+        packageName: dependency.packageName,
+        declaredRange: dependency.declaredRange,
         packageLock,
-      ),
+        installPath: dependency.installPath,
+      }),
     }));
   }
 
@@ -255,8 +258,7 @@ export class DependencyIngestionService {
     };
     current: Array<{
       id: string;
-      packageName: string;
-      scope: ParsedDependency["scope"];
+      installPath: string;
       resolutionStatus: string;
     }>;
     dependencies: DependencyRepository;
@@ -264,6 +266,7 @@ export class DependencyIngestionService {
     const storedDependency = {
       projectId: input.projectId,
       packageName: input.item.dependency.packageName,
+      installPath: input.item.dependency.installPath,
       scope: input.item.dependency.scope,
       declaredRange: input.item.dependency.declaredRange,
       resolvedVersion: input.item.resolution.resolvedVersion,
@@ -271,9 +274,7 @@ export class DependencyIngestionService {
       resolutionStatus: input.item.resolution.resolutionStatus,
     };
     const existing = input.current.find(
-      (candidate) =>
-        candidate.packageName === input.item.dependency.packageName &&
-        candidate.scope === input.item.dependency.scope,
+      (candidate) => candidate.installPath === input.item.dependency.installPath,
     );
     const saved = existing
       ? await input.dependencies.updateCurrent(existing.id, storedDependency)

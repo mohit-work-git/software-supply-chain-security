@@ -116,4 +116,6 @@ Collection routes accept `page` (default 1) and `limit` (default 50, max 100) an
 
 Invite keys are stored as lookup hashes. The owner can still read the current key because it is encrypted at rest with the JWT secret. Rotating `JWT_SECRET` invalidates existing invite lookup and decryption.
 
+When a lockfile is imported, every `packages` entry under `node_modules` is stored, including nested installs. Scans query those resolved versions, not only direct `package.json` dependencies.
+
 The OpenAPI contract lives in [`apps/api/src/openapi/openapi.yaml`](apps/api/src/openapi/openapi.yaml).

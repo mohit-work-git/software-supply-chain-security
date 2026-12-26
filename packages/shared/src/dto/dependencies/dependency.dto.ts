@@ -5,6 +5,7 @@ import type { ResolutionStatus } from "../../enums/resolution-status.js";
 export type DependencyDto = {
   id: string;
   packageName: string;
+  installPath: string;
   scope: DependencyScope;
   declaredRange: string;
   resolvedVersion: string | null;

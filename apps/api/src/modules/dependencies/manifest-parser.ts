@@ -2,6 +2,7 @@ import { DependencyScope } from "@sscs/shared";
 
 export type ParsedDependency = {
   packageName: string;
+  installPath: string;
   scope: typeof DependencyScope.PROD | typeof DependencyScope.DEV;
   declaredRange: string;
 };
@@ -22,7 +23,7 @@ function readDependencyBlock(block: unknown, scope: ParsedDependency["scope"]): 
     if (typeof declaredRange !== "string" || declaredRange.trim() === "") {
       return [];
     }
-    return [{ packageName, scope, declaredRange }];
+    return [{ packageName, installPath: packageName, scope, declaredRange }];
   });
 }
 

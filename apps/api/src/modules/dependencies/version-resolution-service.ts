@@ -9,19 +9,26 @@ export type ResolvedDependency = {
   resolutionStatus: typeof ResolutionStatus.RESOLVED | typeof ResolutionStatus.UNRESOLVED;
 };
 
+export type VersionResolutionRequest = {
+  packageName: string;
+  declaredRange: string;
+  packageLock?: Record<string, unknown>;
+  installPath?: string;
+};
+
 export class VersionResolutionService {
   constructor(private readonly packageRegistry: IPackageRegistry) {}
 
-  async resolve(
-    packageName: string,
-    declaredRange: string,
-    packageLock?: Record<string, unknown>,
-  ): Promise<ResolvedDependency> {
-    const lockfileVersion = readLockfileVersion(packageLock, packageName);
+  async resolve(request: VersionResolutionRequest): Promise<ResolvedDependency> {
+    const lockfileVersion = readLockfileVersion(
+      request.packageLock,
+      request.packageName,
+      request.installPath,
+    );
     if (
       lockfileVersion.found &&
       semver.valid(lockfileVersion.record) &&
-      semver.satisfies(lockfileVersion.record, declaredRange, { includePrerelease: false })
+      semver.satisfies(lockfileVersion.record, request.declaredRange, { includePrerelease: false })
     ) {
       return {
         resolvedVersion: lockfileVersion.record,
@@ -30,8 +37,8 @@ export class VersionResolutionService {
       };
     }
 
-    const publishedVersions = await this.packageRegistry.listVersions(packageName);
-    const highestSatisfying = semver.maxSatisfying(publishedVersions, declaredRange, {
+    const publishedVersions = await this.packageRegistry.listVersions(request.packageName);
+    const highestSatisfying = semver.maxSatisfying(publishedVersions, request.declaredRange, {
       includePrerelease: false,
     });
 

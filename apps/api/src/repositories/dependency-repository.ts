@@ -6,6 +6,7 @@ import type { DependencyRecord, ResolvedDependencyRecord } from "./records.js";
 export type NewDependency = {
   projectId: string;
   packageName: string;
+  installPath: string;
   scope: DependencyRecord["scope"];
   declaredRange: string;
   resolvedVersion: string | null;
@@ -60,7 +61,7 @@ export class PrismaDependencyRepository implements DependencyRepository {
   async listCurrent(projectId: string): Promise<DependencyRecord[]> {
     const dependencies = await this.prisma.dependency.findMany({
       where: { projectId, isCurrent: true },
-      orderBy: [{ scope: "desc" }, { packageName: "asc" }],
+      orderBy: [{ scope: "desc" }, { packageName: "asc" }, { installPath: "asc" }],
     });
     return dependencies.map(toDependencyRecord);
   }
@@ -70,7 +71,7 @@ export class PrismaDependencyRepository implements DependencyRepository {
     const [dependencies, total] = await Promise.all([
       this.prisma.dependency.findMany({
         where,
-        orderBy: [{ scope: "desc" }, { packageName: "asc" }],
+        orderBy: [{ scope: "desc" }, { packageName: "asc" }, { installPath: "asc" }],
         skip: slice.skip,
         take: slice.take,
       }),
@@ -106,6 +107,7 @@ function toDependencyRecord(dependency: {
   id: string;
   projectId: string;
   packageName: string;
+  installPath: string;
   scope: DependencyRecord["scope"];
   declaredRange: string;
   resolvedVersion: string | null;
@@ -116,6 +118,7 @@ function toDependencyRecord(dependency: {
     id: dependency.id,
     projectId: dependency.projectId,
     packageName: dependency.packageName,
+    installPath: dependency.installPath,
     scope: dependency.scope,
     declaredRange: dependency.declaredRange,
     resolvedVersion: dependency.resolvedVersion,

@@ -46,6 +46,7 @@ export type DependencyRecord = {
   id: string;
   projectId: string;
   packageName: string;
+  installPath: string;
   scope: DependencyScope;
   declaredRange: string;
   resolvedVersion: string | null;
