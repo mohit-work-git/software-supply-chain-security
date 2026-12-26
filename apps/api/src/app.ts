@@ -2,23 +2,79 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
+import { EmailNotificationService } from "./adapters/email/email-notification-service.js";
+import type { INotificationService } from "./adapters/email/notification-service.js";
 import { env } from "./config/env.js";
 import { API_PATHS, JSON_BODY_LIMIT } from "./constants/index.js";
+import { PasswordHasher } from "./crypto/password-hasher.js";
+import { TokenService } from "./crypto/token-service.js";
 import { prisma } from "./db/prisma.js";
 import { logger } from "./logger/logger.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found-handler.js";
+import { AccountService } from "./modules/auth/account-service.js";
+import { AuthController } from "./modules/auth/auth-controller.js";
+import { createAuthRouter } from "./modules/auth/auth-routes.js";
+import { LoginService } from "./modules/auth/login-service.js";
+import { PasswordResetService } from "./modules/auth/password-reset-service.js";
+import { RegistrationService } from "./modules/auth/registration-service.js";
 import { createHealthRouter } from "./modules/health/health-routes.js";
 import { HealthService } from "./modules/health/health-service.js";
+import { createPrismaRepositories } from "./repositories/create-prisma-repositories.js";
 
-export function createApp() {
+export type AppOverrides = {
+  emailNotificationService?: INotificationService;
+};
+
+export function createApp(overrides: AppOverrides = {}) {
   const app = express();
+  const repositories = createPrismaRepositories(prisma);
+  const passwordHasher = new PasswordHasher(env.bcryptRounds);
+  const tokenService = new TokenService(env.jwtSecret, env.jwtExpiresIn);
+  const emailNotificationService =
+    overrides.emailNotificationService ?? new EmailNotificationService(env);
+  const registrationService = new RegistrationService({
+    prisma,
+    users: repositories.users,
+    pendingRegistrations: repositories.pendingRegistrations,
+    passwordHasher,
+    tokenService,
+    emailNotificationService,
+  });
+  const loginService = new LoginService({
+    users: repositories.users,
+    loginOtps: repositories.loginOtps,
+    passwordHasher,
+    tokenService,
+    emailNotificationService,
+  });
+  const passwordResetService = new PasswordResetService({
+    prisma,
+    users: repositories.users,
+    loginOtps: repositories.loginOtps,
+    passwordHasher,
+    emailNotificationService,
+  });
+  const accountService = new AccountService(repositories.users, repositories.projects);
 
   app.use(helmet());
   app.use(cors({ origin: env.corsOrigin }));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
   app.use(pinoHttp({ logger }));
   app.use(API_PATHS.HEALTH, createHealthRouter(new HealthService(prisma)));
+  app.use(
+    API_PATHS.AUTH,
+    createAuthRouter({
+      controller: new AuthController({
+        registrationService,
+        loginService,
+        passwordResetService,
+        accountService,
+      }),
+      tokenService,
+      users: repositories.users,
+    }),
+  );
   app.use(notFoundHandler);
   app.use(errorHandler);
 

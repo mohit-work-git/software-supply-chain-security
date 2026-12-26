@@ -1,0 +1,73 @@
+import type { PrismaClient } from "@prisma/client";
+import type { INotificationService } from "../../adapters/email/notification-service.js";
+import { AUTH_MESSAGES, ERROR_MESSAGES, MAX_OTP_ATTEMPTS } from "../../constants/index.js";
+import { createLoginOtp, loginOtpExpiry } from "../../crypto/login-otp.js";
+import type { PasswordHasher } from "../../crypto/password-hasher.js";
+import { UnauthorizedError } from "../../errors/app-error.js";
+import { createPrismaRepositories } from "../../repositories/create-prisma-repositories.js";
+import type { LoginOtpRepository } from "../../repositories/login-otp-repository.js";
+import type { UserRepository } from "../../repositories/user-repository.js";
+import { AUTH_EMAIL } from "./auth-constants.js";
+
+export type PasswordResetDependencies = {
+  prisma: PrismaClient;
+  users: UserRepository;
+  loginOtps: LoginOtpRepository;
+  passwordHasher: PasswordHasher;
+  emailNotificationService: INotificationService;
+};
+
+export class PasswordResetService {
+  constructor(private readonly deps: PasswordResetDependencies) {}
+
+  async requestPasswordReset(email: string) {
+    const userLookup = await this.deps.users.findByEmail(email);
+
+    if (userLookup.found) {
+      const otp = createLoginOtp();
+      await this.deps.loginOtps.replaceActive({
+        userId: userLookup.record.id,
+        purpose: "PASSWORD_RESET",
+        codeHash: await this.deps.passwordHasher.hash(otp),
+        expiresAt: loginOtpExpiry(new Date()),
+      });
+      await this.deps.emailNotificationService.send({
+        toEmail: userLookup.record.email,
+        title: AUTH_EMAIL.RESET_TITLE,
+        body: AUTH_EMAIL.resetBody(otp),
+      });
+    }
+
+    return { message: AUTH_MESSAGES.RESET_CODE_SENT };
+  }
+
+  async resetPassword(email: string, otp: string, password: string) {
+    const userLookup = await this.deps.users.findByEmail(email);
+    if (!userLookup.found) {
+      throw new UnauthorizedError(ERROR_MESSAGES.INVALID_OTP);
+    }
+
+    const otpLookup = await this.deps.loginOtps.findActiveByUserId(
+      userLookup.record.id,
+      "PASSWORD_RESET",
+    );
+    if (!otpLookup.found || otpLookup.record.attemptCount >= MAX_OTP_ATTEMPTS) {
+      throw new UnauthorizedError(ERROR_MESSAGES.INVALID_OTP);
+    }
+
+    const otpMatches = await this.deps.passwordHasher.verify(otp, otpLookup.record.codeHash);
+    if (!otpMatches) {
+      await this.deps.loginOtps.incrementAttempts(otpLookup.record.id);
+      throw new UnauthorizedError(ERROR_MESSAGES.INVALID_OTP);
+    }
+
+    const passwordHash = await this.deps.passwordHasher.hash(password);
+    await this.deps.prisma.$transaction(async (tx) => {
+      const repos = createPrismaRepositories(tx);
+      await repos.loginOtps.consume(otpLookup.record.id, new Date());
+      await repos.users.updatePassword(userLookup.record.id, passwordHash);
+    });
+
+    return { message: AUTH_MESSAGES.PASSWORD_UPDATED };
+  }
+}
