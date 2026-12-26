@@ -53,7 +53,7 @@ Auth emails a 6-digit OTP for registration, login, and password reset. When SMTP
 npm run lint --workspace=@sscs/api
 ```
 
-`./scripts/test-api.sh` uses `TEST_DATABASE_URL` when set, otherwise local Postgres at `postgresql://postgres:postgres@localhost:5432/sscs`.
+`./scripts/test-api.sh` uses `TEST_DATABASE_URL` when set, otherwise local Postgres at `postgresql://postgres:postgres@localhost:5432/sscs_test`. The script creates `sscs_test` when that default database is missing.
 
 ## Environment
 
