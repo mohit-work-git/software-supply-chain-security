@@ -7,6 +7,7 @@ cd "$ROOT_DIR"
 TEST_DATABASE_URL="${TEST_DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/sscs_test?schema=public}"
 export DATABASE_URL="$TEST_DATABASE_URL"
 export JWT_SECRET="${JWT_SECRET:-test-jwt-secret-value}"
+export INVITE_SECRET="${INVITE_SECRET:-test-invite-secret-value}"
 export CRON_SECRET="${CRON_SECRET:-test-cron-secret}"
 export NODE_ENV=test
 export CORS_ORIGIN="${CORS_ORIGIN:-http://localhost:5173}"

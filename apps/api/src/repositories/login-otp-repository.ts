@@ -23,6 +23,7 @@ export interface LoginOtpRepository {
   findActiveByUserId(userId: string, purpose: OtpPurpose): Promise<Lookup<LoginOtpRecord>>;
   incrementAttempts(otpId: string): Promise<LoginOtpRecord>;
   consume(otpId: string, consumedAt: Date): Promise<boolean>;
+  consumeAllActive(userId: string, consumedAt: Date): Promise<void>;
 }
 
 export class PrismaLoginOtpRepository implements LoginOtpRepository {
@@ -73,6 +74,13 @@ export class PrismaLoginOtpRepository implements LoginOtpRepository {
       data: { consumedAt },
     });
     return result.count === 1;
+  }
+
+  async consumeAllActive(userId: string, consumedAt: Date): Promise<void> {
+    await this.prisma.loginOtp.updateMany({
+      where: { userId, consumedAt: null },
+      data: { consumedAt },
+    });
   }
 }
 

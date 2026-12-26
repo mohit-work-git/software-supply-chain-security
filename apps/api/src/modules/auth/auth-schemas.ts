@@ -33,3 +33,7 @@ export const passwordResetSchema = z.object({
   otp: z.string().trim().regex(/^\d{6}$/, AUTH_VALIDATION.OTP_FORMAT),
   password: z.string().min(MIN_PASSWORD_LENGTH, AUTH_VALIDATION.PASSWORD_TOO_SHORT),
 });
+
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, AUTH_VALIDATION.PASSWORD_REQUIRED),
+});

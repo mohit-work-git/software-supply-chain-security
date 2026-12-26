@@ -3,6 +3,7 @@ import type {
   ContributorPackagePermission,
   DependencyScope,
   DependencySource,
+  Ecosystem,
   FindingStatus,
   MemberRole,
   ResolutionStatus,
@@ -21,7 +22,7 @@ export type ProjectRecord = {
   id: string;
   ownerId: string;
   name: string;
-  ecosystem: string;
+  ecosystem: Ecosystem;
   archived: boolean;
   contributorPackagePermission: ContributorPackagePermission;
   createdAt: Date;

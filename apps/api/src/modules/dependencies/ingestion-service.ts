@@ -4,10 +4,14 @@ import {
   ContributorPackagePermission,
   ResolutionStatus,
 } from "@sscs/shared";
-import { ERROR_MESSAGES, OUTBOUND_CONCURRENCY } from "../../constants/index.js";
+import {
+  ERROR_MESSAGES,
+  MAX_MANIFEST_DEPENDENCIES,
+  OUTBOUND_CONCURRENCY,
+} from "../../constants/index.js";
 import { mapWithConcurrency } from "../../http/map-with-concurrency.js";
 import { withTransaction } from "../../db/transaction.js";
-import { ForbiddenError, NotFoundError } from "../../errors/app-error.js";
+import { ForbiddenError, NotFoundError, ValidationError } from "../../errors/app-error.js";
 import {
   toPageSlice,
   toPaginated,
@@ -130,6 +134,9 @@ export class DependencyIngestionService {
     }
 
     const parsed = collectManifestDependencies(parseManifest(input.packageJson), input.packageLock);
+    if (parsed.length > MAX_MANIFEST_DEPENDENCIES) {
+      throw new ValidationError(ERROR_MESSAGES.MANIFEST_TOO_LARGE);
+    }
     return {
       projectId: projectLookup.record.id,
       actorId: input.actorId,

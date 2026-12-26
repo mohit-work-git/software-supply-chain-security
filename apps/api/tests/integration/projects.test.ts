@@ -109,6 +109,31 @@ test("owner cannot invite themselves or demote the owner membership", async () =
     });
     assert.equal(selfInvite.status, 403);
 
+    const contributorEmail = `invite-only-${Date.now()}@test.com`;
+    const contributorToken = await registerWithOtp(
+      server.baseUrl,
+      server.emails,
+      "Contributor",
+      contributorEmail,
+      password,
+    );
+    const inviteResponse = await fetch(`${server.baseUrl}/api/projects/${project.id}/contributors`, {
+      method: "POST",
+      headers: jsonAuth(ownerToken),
+      body: JSON.stringify({ email: contributorEmail }),
+    });
+    const members = (await (
+      await fetch(`${server.baseUrl}/api/projects/${project.id}/contributors`, {
+        headers: { authorization: `Bearer ${ownerToken}` },
+      })
+    ).json()) as { items: Array<{ email: string }> };
+    const contributorGet = await fetch(`${server.baseUrl}/api/projects/${project.id}`, {
+      headers: { authorization: `Bearer ${contributorToken}` },
+    });
+    assert.equal(inviteResponse.status, 200);
+    assert.equal(members.items.some((member) => member.email === contributorEmail), false);
+    assert.equal(contributorGet.status, 404);
+
     const renameResponse = await fetch(`${server.baseUrl}/api/projects/${project.id}`, {
       method: "PATCH",
       headers: jsonAuth(ownerToken),

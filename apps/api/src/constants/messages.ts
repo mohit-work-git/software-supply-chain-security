@@ -44,6 +44,8 @@ export const ERROR_MESSAGES = {
   OSV_QUERYBATCH_INVALID: "OSV querybatch returned an invalid payload",
   OSV_QUERYBATCH_RESULT_INVALID: "OSV querybatch result is invalid",
   OSV_VULNERABILITY_ENTRY_INVALID: "OSV vulnerability entry is invalid",
+  MANIFEST_TOO_LARGE: "Manifest has too many packages",
+  REGISTRY_PAYLOAD_INVALID: "npm registry returned an invalid payload",
 } as const;
 
 export const HEALTH_STATUS = {
@@ -93,5 +95,6 @@ export const LOG_MESSAGES = {
   RESCAN_STARTED: "Scheduled rescan started",
   RESCAN_FAILED: "Scheduled rescan failed",
   REGISTRY_LOOKUP_FAILED: "npm registry lookup failed",
+  INVITE_MIGRATION_FAILED: "Invite key migration failed",
   DATABASE_UNAVAILABLE: "Database health check failed",
 } as const;

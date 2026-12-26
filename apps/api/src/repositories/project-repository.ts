@@ -1,4 +1,4 @@
-import { ContributorPackagePermission, MemberRole } from "@sscs/shared";
+import { ContributorPackagePermission, Ecosystem, MemberRole } from "@sscs/shared";
 import type { DatabaseClient } from "../db/prisma.js";
 import type { Page, PageSlice } from "../http/pagination.js";
 import { lookupFromNullable, missing, type Lookup } from "./lookup.js";
@@ -19,6 +19,9 @@ export interface ProjectRepository {
   readInvite(
     projectId: string,
   ): Promise<{ lookupHash: string; cipher: string | null; expiresAt: Date | null } | null>;
+  listStoredInvites(): Promise<
+    Array<{ projectId: string; lookupHash: string; cipher: string | null; expiresAt: Date | null }>
+  >;
   createWithOwnerMembership(input: {
     ownerId: string;
     name: string;
@@ -159,6 +162,34 @@ export class PrismaProjectRepository implements ProjectRepository {
     };
   }
 
+  async listStoredInvites(): Promise<
+    Array<{ projectId: string; lookupHash: string; cipher: string | null; expiresAt: Date | null }>
+  > {
+    const projects = await this.prisma.project.findMany({
+      where: { inviteKey: { not: null } },
+      select: {
+        id: true,
+        inviteKey: true,
+        inviteKeyCipher: true,
+        inviteKeyExpiresAt: true,
+      },
+    });
+
+    return projects.flatMap((project) => {
+      if (!project.inviteKey) {
+        return [];
+      }
+      return [
+        {
+          projectId: project.id,
+          lookupHash: project.inviteKey,
+          cipher: project.inviteKeyCipher,
+          expiresAt: project.inviteKeyExpiresAt,
+        },
+      ];
+    });
+  }
+
   async saveInviteKey(input: {
     projectId: string;
     lookupHash: string;
@@ -245,7 +276,7 @@ function toProjectRecord(project: {
   id: string;
   ownerId: string;
   name: string;
-  ecosystem: string;
+  ecosystem: Ecosystem;
   archived: boolean;
   contributorPackagePermission: ContributorPackagePermission;
   createdAt: Date;

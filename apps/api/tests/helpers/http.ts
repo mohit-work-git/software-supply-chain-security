@@ -66,6 +66,30 @@ export async function registerWithOtp(
   return otpBody.token;
 }
 
+export async function joinProjectWithInviteKey(
+  baseUrl: string,
+  ownerToken: string,
+  contributorToken: string,
+  projectId: string,
+): Promise<void> {
+  const inviteResponse = await fetch(`${baseUrl}/api/projects/${projectId}/invite-key`, {
+    headers: { authorization: `Bearer ${ownerToken}` },
+  });
+  const invite = (await inviteResponse.json()) as { inviteKey?: string };
+  if (inviteResponse.status !== 200 || !invite.inviteKey) {
+    throw new Error(`Invite key lookup failed with status ${inviteResponse.status}`);
+  }
+
+  const joinResponse = await fetch(`${baseUrl}/api/projects/join`, {
+    method: "POST",
+    headers: jsonAuth(contributorToken),
+    body: JSON.stringify({ inviteKey: invite.inviteKey }),
+  });
+  if (joinResponse.status !== 201) {
+    throw new Error(`Join failed with status ${joinResponse.status}`);
+  }
+}
+
 export function jsonAuth(token: string) {
   return {
     "content-type": "application/json",

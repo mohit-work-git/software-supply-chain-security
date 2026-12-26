@@ -56,7 +56,7 @@ export class VulnerabilityScanService {
           status: scan.status,
           startedAt: scan.startedAt.toISOString(),
           finishedAt: scan.finishedAt?.toISOString() ?? null,
-          error: scan.error,
+          error: scan.status === ScanStatus.FAILED ? ERROR_MESSAGES.OSV_SCAN_FAILED : scan.error,
           queried: scan.queried,
           newFindings: scan.newFindings,
         })),

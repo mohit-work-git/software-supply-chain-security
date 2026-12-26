@@ -1,3 +1,4 @@
+import type { PaginatedDto } from "@sscs/shared";
 import { z } from "zod";
 import { DEFAULT_PAGE, DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from "../constants/index.js";
 
@@ -23,12 +24,7 @@ export type Page<T> = {
   total: number;
 };
 
-export type Paginated<T> = {
-  items: T[];
-  page: number;
-  limit: number;
-  total: number;
-};
+export type Paginated<T> = PaginatedDto<T>;
 
 export function toPageSlice(query: PaginationQuery): PageSlice {
   return {

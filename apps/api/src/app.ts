@@ -10,7 +10,8 @@ import { OsvVulnerabilitySource } from "./adapters/osv/osv-vulnerability-source.
 import type { IVulnerabilitySource } from "./adapters/osv/vulnerability-source.js";
 import { env } from "./config/env.js";
 import { API_PATHS, JSON_BODY_LIMIT } from "./constants/index.js";
-import { InviteKeyProtector } from "./crypto/invite-key-protector.js";
+import { InviteKeyMigrator } from "./crypto/invite-key-migrator.js";
+import { InviteKeyProtector, LegacyJwtInviteKeyProtector } from "./crypto/invite-key-protector.js";
 import { PasswordHasher } from "./crypto/password-hasher.js";
 import { TokenService } from "./crypto/token-service.js";
 import { prisma } from "./db/prisma.js";
@@ -123,15 +124,20 @@ export function createApp(overrides: AppOverrides = {}) {
     passwordHasher,
     emailNotificationService,
   });
-  const accountService = new AccountService(prisma, repositories.users);
+  const accountService = new AccountService(prisma, repositories.users, passwordHasher);
   const projectService = new ProjectService({
     projects: repositories.projects,
     users: repositories.users,
     projectAccess,
     auditService,
     emailNotificationService,
-    inviteKeyProtector: new InviteKeyProtector(env.jwtSecret),
+    inviteKeyProtector: new InviteKeyProtector(env.inviteSecret),
   });
+  const inviteKeyMigrator = new InviteKeyMigrator(
+    repositories.projects,
+    new InviteKeyProtector(env.inviteSecret),
+    new LegacyJwtInviteKeyProtector(env.jwtSecret),
+  );
   const rescanJob = new RescanJob(repositories.projects, scanService, env.rescanIntervalHours);
 
   app.use(helmet());
@@ -205,5 +211,5 @@ export function createApp(overrides: AppOverrides = {}) {
   app.use(notFoundHandler);
   app.use(errorHandler);
 
-  return { app, scanService, projects: repositories.projects, rescanJob };
+  return { app, scanService, projects: repositories.projects, rescanJob, inviteKeyMigrator };
 }

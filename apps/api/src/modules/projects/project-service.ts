@@ -1,4 +1,4 @@
-import type { ContributorPackagePermission } from "@sscs/shared";
+import type { ContributorPackagePermission, ProjectDto } from "@sscs/shared";
 import { AuditAction, MemberRole } from "@sscs/shared";
 import type { INotificationService } from "../../adapters/email/notification-service.js";
 import { ERROR_MESSAGES } from "../../constants/index.js";
@@ -89,14 +89,7 @@ export class ProjectService {
       throw new ConflictError(ERROR_MESSAGES.CONTRIBUTOR_ALREADY_MEMBER);
     }
 
-    await this.deps.projects.upsertContributor(projectId, contributor.id);
-    await this.deps.auditService.record(projectId, ownerId, AuditAction.CONTRIBUTOR_INVITED);
-    return {
-      projectId,
-      userId: contributor.id,
-      email: contributor.email,
-      role: MemberRole.CONTRIBUTOR,
-    };
+    return this.emailInviteKey(projectId, ownerId, contributor.email);
   }
 
   async listContributors(projectId: string, userId: string, query: PaginationQuery) {
@@ -275,12 +268,12 @@ export class ProjectService {
   private toProjectDto(project: {
     id: string;
     name: string;
-    ecosystem: string;
+    ecosystem: ProjectDto["ecosystem"];
     archived: boolean;
-    contributorPackagePermission: string;
+    contributorPackagePermission: ProjectDto["contributorPackagePermission"];
     createdAt: Date;
     updatedAt: Date;
-  }) {
+  }): ProjectDto {
     return {
       id: project.id,
       name: project.name,

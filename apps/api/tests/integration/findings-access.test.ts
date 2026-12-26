@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { FakeVulnerabilitySource, lodashAdvisory } from "../helpers/in-memory-registry-and-osv.js";
-import { jsonAuth, registerWithOtp, startTestServer } from "../helpers/http.js";
+import { joinProjectWithInviteKey, jsonAuth, registerWithOtp, startTestServer } from "../helpers/http.js";
 
 test("contributor cannot update a finding", async () => {
   const ownerEmail = `find-owner-${Date.now()}@test.com`;
@@ -39,11 +39,12 @@ test("contributor cannot update a finding", async () => {
       })
     ).json()) as { projectId: string };
 
-    await fetch(`${server.baseUrl}/api/projects/${imported.projectId}/contributors`, {
-      method: "POST",
-      headers: jsonAuth(ownerToken),
-      body: JSON.stringify({ email: contributorEmail }),
-    });
+    await joinProjectWithInviteKey(
+      server.baseUrl,
+      ownerToken,
+      contributorToken,
+      imported.projectId,
+    );
 
     const findings = (await (
       await fetch(`${server.baseUrl}/api/projects/${imported.projectId}/findings`, {

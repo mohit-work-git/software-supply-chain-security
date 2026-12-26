@@ -32,7 +32,7 @@ npm run build --workspace=@sscs/shared
 npm run prisma:migrate --workspace=@sscs/api
 ```
 
-Edit `apps/api/.env` and set `JWT_SECRET` to a long random value. Set `DATABASE_URL` if Postgres is not using the example credentials.
+Edit `apps/api/.env` and set `JWT_SECRET` and `INVITE_SECRET` to long random values. Set `DATABASE_URL` if Postgres is not using the example credentials.
 
 ## Run the API
 
@@ -61,6 +61,7 @@ npm run lint --workspace=@sscs/api
 |----------|---------|
 | `DATABASE_URL` | PostgreSQL connection string |
 | `JWT_SECRET` | Signing key for access tokens |
+| `INVITE_SECRET` | HMAC and encryption key for invite keys |
 | `CORS_ORIGIN` | Allowed browser origin |
 | `CRON_SECRET` | Bearer secret for `GET /api/jobs/rescan` |
 | `OSV_BASE_URL` | OSV API base URL |
@@ -114,8 +115,10 @@ npm run lint --workspace=@sscs/api
 
 Collection routes accept `page` (default 1) and `limit` (default 50, max 100) and return `{ items, page, limit, total }`. `GET /api/notifications` paginates `alerts` and `approvals` independently with the same query.
 
-Invite keys are stored as lookup hashes. The owner can still read the current key because it is encrypted at rest with the JWT secret. Rotating `JWT_SECRET` invalidates existing invite lookup and decryption.
+Invite keys are stored as lookup hashes. The owner can still read the current key because it is encrypted at rest with `INVITE_SECRET`. Rotating `INVITE_SECRET` invalidates existing invite lookup and decryption. `POST /api/projects/:projectId/contributors` emails the current invite key; membership is created only after the invitee joins with that key.
 
-When a lockfile is imported, every `packages` entry under `node_modules` is stored, including nested installs. Scans query those resolved versions, not only direct `package.json` dependencies.
+When a lockfile is imported, every `packages` entry under `node_modules` is stored, including nested installs, up to 500 packages. Scans query those resolved versions, not only direct `package.json` dependencies.
+
+`DELETE /api/auth/me` requires `{ "password": "..." }`.
 
 The OpenAPI contract lives in [`apps/api/src/openapi/openapi.yaml`](apps/api/src/openapi/openapi.yaml).

@@ -85,12 +85,12 @@ export class ProjectController {
   };
 
   inviteContributor = async (request: Request, response: Response): Promise<void> => {
-    const membership = await this.deps.projectService.inviteContributor(
+    const invite = await this.deps.projectService.inviteContributor(
       String(request.params.projectId),
       readUserId(request),
       request.body.email,
     );
-    response.status(HTTP_STATUS.CREATED).json(membership);
+    response.json(invite);
   };
 
   rotateInviteKey = async (request: Request, response: Response): Promise<void> => {

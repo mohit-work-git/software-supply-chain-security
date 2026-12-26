@@ -119,8 +119,9 @@ test("OSV failure records a failed scan", async () => {
       await fetch(`${server.baseUrl}/api/projects/${imported.projectId}/scans`, {
         headers: { authorization: `Bearer ${token}` },
       })
-    ).json()) as { items: Array<{ status: string }> };
+    ).json()) as { items: Array<{ status: string; error: string | null }> };
     assert.equal(scans.items[0]?.status, "FAILED");
+    assert.equal(scans.items[0]?.error, "OSV scan failed");
   } finally {
     await server.close();
   }
@@ -170,6 +171,31 @@ test("import scans nested lockfile packages", async () => {
     ).json()) as { items: Array<{ osvId: string; packageName: string }> };
     assert.equal(findings.items[0]?.packageName, "ms");
     assert.equal(findings.items[0]?.osvId, "GHSA-TEST-MS");
+  } finally {
+    await server.close();
+  }
+});
+
+test("import rejects a lockfile with too many packages", async () => {
+  const email = `too-many-${Date.now()}@test.com`;
+  const server = await startTestServer();
+  const packages: Record<string, { version: string }> = {};
+  for (let index = 0; index < 501; index += 1) {
+    packages[`node_modules/pkg-${index}`] = { version: "1.0.0" };
+  }
+
+  try {
+    const token = await registerWithOtp(server.baseUrl, server.emails, "Owner", email, "Password123");
+    const importResponse = await fetch(`${server.baseUrl}/api/projects/import`, {
+      method: "POST",
+      headers: jsonAuth(token),
+      body: JSON.stringify({
+        name: `huge-${Date.now()}`,
+        packageJson: { name: "huge" },
+        packageLock: { packages },
+      }),
+    });
+    assert.equal(importResponse.status, 400);
   } finally {
     await server.close();
   }

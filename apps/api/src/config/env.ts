@@ -14,6 +14,7 @@ import {
   DEFAULT_SMTP_PORT,
   MAX_BCRYPT_ROUNDS,
   MIN_BCRYPT_ROUNDS,
+  MIN_INVITE_SECRET_LENGTH,
   MIN_JWT_SECRET_LENGTH,
 } from "../constants/index.js";
 
@@ -24,6 +25,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(DEFAULT_PORT),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(MIN_JWT_SECRET_LENGTH),
+  INVITE_SECRET: z.string().min(MIN_INVITE_SECRET_LENGTH),
   JWT_EXPIRES_IN: z.string().default(DEFAULT_JWT_EXPIRES_IN),
   BCRYPT_ROUNDS: z.coerce
     .number()
@@ -51,6 +53,7 @@ export type Env = {
   port: number;
   databaseUrl: string;
   jwtSecret: string;
+  inviteSecret: string;
   jwtExpiresIn: string;
   bcryptRounds: number;
   rescanIntervalHours: number;
@@ -101,6 +104,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     port: parsed.data.PORT,
     databaseUrl: parsed.data.DATABASE_URL,
     jwtSecret: parsed.data.JWT_SECRET,
+    inviteSecret: parsed.data.INVITE_SECRET,
     jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
     bcryptRounds: parsed.data.BCRYPT_ROUNDS,
     rescanIntervalHours: parsed.data.DEFAULT_RESCAN_INTERVAL_HOURS,

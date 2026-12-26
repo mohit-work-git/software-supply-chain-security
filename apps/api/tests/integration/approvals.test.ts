@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jsonAuth, registerWithOtp, startTestServer } from "../helpers/http.js";
+import { joinProjectWithInviteKey, jsonAuth, registerWithOtp, startTestServer } from "../helpers/http.js";
 
 const password = "Password123";
 
@@ -29,11 +29,7 @@ test("approval required path waits for the owner and reject leaves packages unch
     });
     const project = (await createResponse.json()) as { id: string };
 
-    await fetch(`${server.baseUrl}/api/projects/${project.id}/contributors`, {
-      method: "POST",
-      headers: jsonAuth(ownerToken),
-      body: JSON.stringify({ email: contributorEmail }),
-    });
+    await joinProjectWithInviteKey(server.baseUrl, ownerToken, contributorToken, project.id);
 
     const pendingResponse = await fetch(`${server.baseUrl}/api/projects/${project.id}/manifest`, {
       method: "PUT",

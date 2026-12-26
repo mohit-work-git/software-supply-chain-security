@@ -23,6 +23,7 @@ export interface PendingRegistrationRepository {
   }): Promise<PendingRegistrationRecord>;
   replaceOtp(email: string, codeHash: string, expiresAt: Date): Promise<PendingRegistrationRecord>;
   incrementAttempts(pendingId: string): Promise<PendingRegistrationRecord>;
+  consumeMatching(email: string, codeHash: string, now: Date, maxAttempts: number): Promise<boolean>;
   deleteByEmail(email: string): Promise<void>;
 }
 
@@ -70,6 +71,23 @@ export class PrismaPendingRegistrationRepository implements PendingRegistrationR
       where: { id: pendingId },
       data: { attemptCount: { increment: 1 } },
     });
+  }
+
+  async consumeMatching(
+    email: string,
+    codeHash: string,
+    now: Date,
+    maxAttempts: number,
+  ): Promise<boolean> {
+    const result = await this.prisma.pendingRegistration.deleteMany({
+      where: {
+        email,
+        codeHash,
+        expiresAt: { gt: now },
+        attemptCount: { lt: maxAttempts },
+      },
+    });
+    return result.count === 1;
   }
 
   async deleteByEmail(email: string): Promise<void> {

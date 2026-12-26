@@ -84,7 +84,9 @@ paths:
       summary: Start registration and send an email OTP
       description: |
         Stores a pending registration and emails a 6-digit code. The user is
-        created only after `POST /api/auth/register/otp` succeeds.
+        created only after `POST /api/auth/register/otp` succeeds. The response
+        is the same when the email is already registered or a pending
+        registration exists for a different password.
       security: []
       requestBody:
         required: true
@@ -108,8 +110,6 @@ paths:
                 message: Enter the OTP sent to your email
         "400":
           $ref: "#/components/responses/ValidationError"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/EmailDeliveryFailed"
   /api/auth/register/otp:
@@ -163,8 +163,6 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/EmailDeliveryFailed"
   /api/auth/login:
@@ -320,10 +318,22 @@ paths:
       tags: [Auth]
       operationId: deleteCurrentUser
       summary: Delete the authenticated account
-      description: Deletes the account and every project it owns. Contributor memberships on other projects are removed.
+      description: Deletes the account and every project it owns. Contributor memberships on other projects are removed. The current password is required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
       responses:
         "204":
           description: Account deleted
+        "400":
+          $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -536,7 +546,7 @@ paths:
       tags: [Projects]
       operationId: inviteContributor
       summary: Invite an existing user as a contributor
-      description: The invited account must already be registered. Only the owner can invite.
+      description: The invited account must already be registered. Only the owner can invite. The invitee joins with the emailed invite key; this call does not create membership.
       parameters:
         - $ref: "#/components/parameters/ProjectId"
       requestBody:
@@ -548,12 +558,12 @@ paths:
             example:
               email: contributor@example.com
       responses:
-        "201":
-          description: Contributor membership
+        "200":
+          description: Invite key emailed to the contributor
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProjectMember"
+                $ref: "#/components/schemas/EmailedProjectInvite"
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":

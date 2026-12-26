@@ -5,6 +5,7 @@ import {
   ERROR_MESSAGES,
   MAX_OTP_ATTEMPTS,
 } from "../../constants/index.js";
+import { verifySecretOrDummy } from "../../crypto/dummy-verify.js";
 import { createLoginOtp, loginOtpExpiry } from "../../crypto/login-otp.js";
 import type { PasswordHasher } from "../../crypto/password-hasher.js";
 import type { TokenService } from "../../crypto/token-service.js";
@@ -53,6 +54,7 @@ export class LoginService {
   async verifyLoginOtp(email: string, otp: string) {
     const userLookup = await this.deps.users.findByEmail(email);
     if (!userLookup.found) {
+      await verifySecretOrDummy(this.deps.passwordHasher, otp, undefined);
       throw new UnauthorizedError(ERROR_MESSAGES.INVALID_OTP);
     }
 

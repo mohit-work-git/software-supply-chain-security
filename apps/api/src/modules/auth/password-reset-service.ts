@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import type { INotificationService } from "../../adapters/email/notification-service.js";
 import { AUTH_MESSAGES, ERROR_MESSAGES, LOG_MESSAGES, MAX_OTP_ATTEMPTS } from "../../constants/index.js";
+import { verifySecretOrDummy } from "../../crypto/dummy-verify.js";
 import { createLoginOtp, loginOtpExpiry } from "../../crypto/login-otp.js";
 import { logger } from "../../logger/logger.js";
 import type { PasswordHasher } from "../../crypto/password-hasher.js";
@@ -26,6 +27,8 @@ export class PasswordResetService {
 
     if (userLookup.found) {
       await this.sendResetCode(userLookup.record.id, userLookup.record.email);
+    } else {
+      await this.deps.passwordHasher.hash(createLoginOtp());
     }
 
     return { message: AUTH_MESSAGES.RESET_CODE_SENT };
@@ -33,31 +36,33 @@ export class PasswordResetService {
 
   async resetPassword(email: string, otp: string, password: string) {
     const userLookup = await this.deps.users.findByEmail(email);
-    if (!userLookup.found) {
-      throw new UnauthorizedError(ERROR_MESSAGES.INVALID_OTP);
-    }
+    const otpLookup = userLookup.found
+      ? await this.deps.loginOtps.findActiveByUserId(userLookup.record.id, "PASSWORD_RESET")
+      : { found: false as const };
+    const storedOtp = otpLookup.found ? otpLookup.record : undefined;
+    const otpMatches = await verifySecretOrDummy(this.deps.passwordHasher, otp, storedOtp?.codeHash);
 
-    const otpLookup = await this.deps.loginOtps.findActiveByUserId(
-      userLookup.record.id,
-      "PASSWORD_RESET",
-    );
-    if (!otpLookup.found || otpLookup.record.attemptCount >= MAX_OTP_ATTEMPTS) {
-      throw new UnauthorizedError(ERROR_MESSAGES.INVALID_OTP);
-    }
-
-    const otpMatches = await this.deps.passwordHasher.verify(otp, otpLookup.record.codeHash);
-    if (!otpMatches) {
-      await this.deps.loginOtps.incrementAttempts(otpLookup.record.id);
+    if (
+      !userLookup.found ||
+      !storedOtp ||
+      storedOtp.attemptCount >= MAX_OTP_ATTEMPTS ||
+      !otpMatches
+    ) {
+      if (storedOtp && !otpMatches) {
+        await this.deps.loginOtps.incrementAttempts(storedOtp.id);
+      }
       throw new UnauthorizedError(ERROR_MESSAGES.INVALID_OTP);
     }
 
     const passwordHash = await this.deps.passwordHasher.hash(password);
     await this.deps.prisma.$transaction(async (tx) => {
       const repos = createPrismaRepositories(tx);
-      const consumed = await repos.loginOtps.consume(otpLookup.record.id, new Date());
+      const consumedAt = new Date();
+      const consumed = await repos.loginOtps.consume(storedOtp.id, consumedAt);
       if (!consumed) {
         throw new UnauthorizedError(ERROR_MESSAGES.INVALID_OTP);
       }
+      await repos.loginOtps.consumeAllActive(userLookup.record.id, consumedAt);
       await repos.users.updatePassword(userLookup.record.id, passwordHash);
     });
 

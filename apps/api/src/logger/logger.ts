@@ -9,6 +9,11 @@ const REDACTED_PATHS = [
   "token",
   "otp",
   "codeHash",
+  "inviteKey",
+  "body",
+  "req.body.password",
+  "req.body.otp",
+  "req.body.inviteKey",
 ];
 
 export const logger = pino({

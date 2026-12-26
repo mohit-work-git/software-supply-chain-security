@@ -5,9 +5,11 @@ import { LOG_MESSAGES } from "./constants/index.js";
 import { prisma } from "./db/prisma.js";
 import { logger } from "./logger/logger.js";
 
-const { app, rescanJob } = createApp();
+const { app, rescanJob, inviteKeyMigrator } = createApp();
 
 export default app;
+
+await inviteKeyMigrator.migrateStoredInvites();
 
 const server = app.listen(env.port, () => {
   logger.info({ port: env.port }, LOG_MESSAGES.API_LISTENING);

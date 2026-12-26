@@ -8,6 +8,7 @@ import { validateBody } from "../../middleware/validate.js";
 import type { UserRepository } from "../../repositories/user-repository.js";
 import type { AuthController } from "./auth-controller.js";
 import {
+  deleteAccountSchema,
   loginOtpSchema,
   loginSchema,
   passwordResetRequestSchema,
@@ -37,7 +38,12 @@ export function createAuthRouter(deps: AuthRouteDependencies) {
   router.post(AUTH_ROUTES.PASSWORD_RESET, limit, validateBody(passwordResetSchema), asyncHandler(controller.resetPassword));
   router.post(AUTH_ROUTES.LOGOUT, auth, asyncHandler(controller.logout));
   router.get(AUTH_ROUTES.ME, auth, asyncHandler(controller.me));
-  router.delete(AUTH_ROUTES.ME, auth, asyncHandler(controller.deleteAccount));
+  router.delete(
+    AUTH_ROUTES.ME,
+    auth,
+    validateBody(deleteAccountSchema),
+    asyncHandler(controller.deleteAccount),
+  );
 
   return router;
 }

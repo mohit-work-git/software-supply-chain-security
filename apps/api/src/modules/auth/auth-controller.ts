@@ -78,7 +78,7 @@ export class AuthController {
   };
 
   deleteAccount = async (request: Request, response: Response): Promise<void> => {
-    await this.deps.accountService.deleteAccount(readUserId(request));
+    await this.deps.accountService.deleteAccount(readUserId(request), request.body.password);
     response.status(204).send();
   };
 }
