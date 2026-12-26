@@ -46,6 +46,7 @@ export class LoginService {
       toEmail: userLookup.record.email,
       title: AUTH_EMAIL.LOGIN_TITLE,
       body: AUTH_EMAIL.loginBody(otp),
+      html: AUTH_EMAIL.loginHtml(otp),
     });
 
     return { requiresOtp: true as const, message: AUTH_MESSAGES.OTP_SENT };

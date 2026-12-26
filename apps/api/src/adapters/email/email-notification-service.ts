@@ -10,6 +10,7 @@ export type OutboundEmail = {
   to: string;
   subject: string;
   text: string;
+  html?: string;
 };
 
 export type MailTransport = {
@@ -42,6 +43,7 @@ export class EmailNotificationService implements INotificationService {
       to: message.toEmail,
       subject: message.title,
       text: message.body,
+      html: message.html,
     });
   }
 

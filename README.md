@@ -6,7 +6,7 @@ API that imports a project’s npm dependencies from `package.json`, resolves ex
 
 - Turborepo + npm workspaces
 - `apps/api` — Node.js 22, TypeScript, Express, Prisma, PostgreSQL
-- `apps/web` — React stub from the initial setup
+- `apps/web` — React frontend
 - `packages/shared` — DTOs and enums used by the API
 
 ## Prerequisites
@@ -40,9 +40,16 @@ Edit `apps/api/.env` and set `JWT_SECRET` and `INVITE_SECRET` to long random val
 ./scripts/dev-api.sh
 ```
 
+To run the web app in a second terminal:
+
+```bash
+npm run dev --workspace=@sscs/web
+```
+
 | Service | URL |
 |---------|-----|
 | API health | http://localhost:3001/api/health |
+| Web app | http://localhost:5173 |
 
 Auth emails a 6-digit OTP for registration, login, and password reset. When SMTP is unset, the API logs the message so local OTP flows still work.
 

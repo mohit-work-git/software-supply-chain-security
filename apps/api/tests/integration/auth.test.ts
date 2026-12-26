@@ -137,7 +137,7 @@ test("a registration OTP can be consumed only once", async () => {
   }
 });
 
-test("registering a taken email stays generic and a second password cannot replace a pending registration", async () => {
+test("a taken email is rejected and a second password cannot replace a pending registration", async () => {
   const email = `pending-${Date.now()}@test.com`;
   const server = await startTestServer();
 
@@ -167,7 +167,9 @@ test("registering a taken email stays generic and a second password cannot repla
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: "Other", email, password }),
     });
-    assert.equal(taken.status, 200);
+    const takenBody = (await taken.json()) as { error?: { message?: string } };
+    assert.equal(taken.status, 409);
+    assert.equal(takenBody.error?.message, "Email is already registered");
   } finally {
     await server.close();
   }

@@ -84,9 +84,9 @@ paths:
       summary: Start registration and send an email OTP
       description: |
         Stores a pending registration and emails a 6-digit code. The user is
-        created only after `POST /api/auth/register/otp` succeeds. The response
-        is the same when the email is already registered or a pending
-        registration exists for a different password.
+        created only after `POST /api/auth/register/otp` succeeds. An already
+        registered email returns 409. A pending registration with a different
+        password still returns the same OTP challenge.
       security: []
       requestBody:
         required: true
@@ -110,6 +110,8 @@ paths:
                 message: Enter the OTP sent to your email
         "400":
           $ref: "#/components/responses/ValidationError"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/EmailDeliveryFailed"
   /api/auth/register/otp:

@@ -83,6 +83,7 @@ export class PasswordResetService {
         toEmail: email,
         title: AUTH_EMAIL.RESET_TITLE,
         body: AUTH_EMAIL.resetBody(otp),
+        html: AUTH_EMAIL.resetHtml(otp),
       });
     } catch (error) {
       logger.error({ err: error, userId }, LOG_MESSAGES.RESET_EMAIL_FAILED);
