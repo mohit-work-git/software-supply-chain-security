@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "./prisma-client.js";
 
 export type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 

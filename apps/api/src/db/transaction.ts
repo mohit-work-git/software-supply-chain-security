@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "./prisma-client.js";
 import { TRANSACTION_TIMEOUT_MS } from "../constants/index.js";
 import {
   createPrismaRepositories,

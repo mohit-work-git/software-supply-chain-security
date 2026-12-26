@@ -1,4 +1,4 @@
-import type { OtpPurpose, PrismaClient } from "@prisma/client";
+import type { OtpPurpose, PrismaClient } from "../db/prisma-client.js";
 import type { DatabaseClient } from "../db/prisma.js";
 import { lookupFromNullable, type Lookup } from "./lookup.js";
 

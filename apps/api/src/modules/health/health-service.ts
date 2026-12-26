@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "../../db/prisma-client.js";
 import { HEALTH_STATUS, LOG_MESSAGES, SERVICE_NAME } from "../../constants/index.js";
 import { logger } from "../../logger/logger.js";
 

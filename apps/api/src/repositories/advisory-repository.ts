@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "../db/prisma-client.js";
 import type { AdvisoryRecord } from "../adapters/osv/vulnerability-source.js";
 import type { DatabaseClient } from "../db/prisma.js";
 import type { StoredAdvisoryRecord } from "./records.js";

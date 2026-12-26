@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "../../../../src/db/prisma-client.js";
 import { HealthService } from "../../../../src/modules/health/health-service.js";
 
 test("health check reports the database as down when the query fails", async () => {

@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "../db/prisma-client.js";
 import { ApprovalStatus } from "@sscs/shared";
 import { ERROR_MESSAGES } from "../constants/index.js";
 import type { DatabaseClient } from "../db/prisma.js";

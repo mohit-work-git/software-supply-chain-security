@@ -1,5 +1,5 @@
 import type { UserProfileDto } from "@sscs/shared";
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "../../db/prisma-client.js";
 import { ERROR_MESSAGES } from "../../constants/index.js";
 import type { PasswordHasher } from "../../crypto/password-hasher.js";
 import { withTransaction } from "../../db/transaction.js";

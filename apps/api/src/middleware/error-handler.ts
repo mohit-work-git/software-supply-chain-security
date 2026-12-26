@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../db/prisma-client.js";
 import { ERROR_CODES, ERROR_MESSAGES, UNIQUE_CONSTRAINT_CODE } from "../constants/index.js";
 import { LOG_MESSAGES } from "../constants/messages.js";
 import { AppError } from "../errors/app-error.js";

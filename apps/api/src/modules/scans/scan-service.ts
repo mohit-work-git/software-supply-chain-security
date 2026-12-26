@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "../../db/prisma-client.js";
 import { AuditAction, ScanStatus } from "@sscs/shared";
 import type { IVulnerabilitySource } from "../../adapters/osv/vulnerability-source.js";
 import { ERROR_MESSAGES, LOG_MESSAGES } from "../../constants/index.js";

@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "../../db/prisma-client.js";
 import {
   ApprovalStatus,
   AuditAction,

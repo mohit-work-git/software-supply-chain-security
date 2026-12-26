@@ -1,6 +1,5 @@
-import "dotenv/config";
-import { createApp } from "./app.js";
 import { env } from "./config/env.js";
+import { createApp } from "./app.js";
 import { LOG_MESSAGES } from "./constants/index.js";
 import { prisma } from "./db/prisma.js";
 import { logger } from "./logger/logger.js";

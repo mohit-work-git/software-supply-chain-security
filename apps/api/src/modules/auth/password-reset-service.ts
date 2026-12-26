@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "../../db/prisma-client.js";
 import type { INotificationService } from "../../adapters/email/notification-service.js";
 import { AUTH_MESSAGES, ERROR_MESSAGES, LOG_MESSAGES, MAX_OTP_ATTEMPTS } from "../../constants/index.js";
 import { verifySecretOrDummy } from "../../crypto/dummy-verify.js";

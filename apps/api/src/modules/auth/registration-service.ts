@@ -5,7 +5,7 @@ import { verifySecretOrDummy } from "../../crypto/dummy-verify.js";
 import { createLoginOtp, loginOtpExpiry } from "../../crypto/login-otp.js";
 import type { PasswordHasher } from "../../crypto/password-hasher.js";
 import type { TokenService } from "../../crypto/token-service.js";
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "../../db/prisma-client.js";
 import { ConflictError, UnauthorizedError } from "../../errors/app-error.js";
 import { createPrismaRepositories } from "../../repositories/create-prisma-repositories.js";
 import type { PendingRegistrationRepository } from "../../repositories/pending-registration-repository.js";
