@@ -2,11 +2,12 @@ import type { Prisma } from "@prisma/client";
 import { ApprovalStatus } from "@sscs/shared";
 import { ERROR_MESSAGES } from "../constants/index.js";
 import type { DatabaseClient } from "../db/prisma.js";
+import type { Page, PageSlice } from "../http/pagination.js";
 import { lookupFromNullable, missing, type Lookup } from "./lookup.js";
 import type { CreatedPackageChangeRecord, PackageChangeRecord } from "./records.js";
 
 export interface PackageChangeRepository {
-  listForUser(userId: string): Promise<PackageChangeRecord[]>;
+  listForUser(userId: string, slice: PageSlice): Promise<Page<PackageChangeRecord>>;
   findById(approvalId: string): Promise<Lookup<PackageChangeRecord>>;
   create(input: {
     projectId: string;
@@ -25,16 +26,22 @@ export interface PackageChangeRepository {
 export class PrismaPackageChangeRepository implements PackageChangeRepository {
   constructor(private readonly prisma: DatabaseClient) {}
 
-  async listForUser(userId: string): Promise<PackageChangeRecord[]> {
-    const requests = await this.prisma.packageChangeRequest.findMany({
-      where: {
-        status: ApprovalStatus.PENDING,
-        OR: [{ requesterId: userId }, { project: { ownerId: userId } }],
-      },
-      include: { project: true, requester: true },
-      orderBy: { createdAt: "desc" },
-    });
-    return requests.map(toPackageChangeRecord);
+  async listForUser(userId: string, slice: PageSlice): Promise<Page<PackageChangeRecord>> {
+    const where = {
+      status: ApprovalStatus.PENDING,
+      OR: [{ requesterId: userId }, { project: { ownerId: userId } }],
+    };
+    const [requests, total] = await Promise.all([
+      this.prisma.packageChangeRequest.findMany({
+        where,
+        include: { project: true, requester: true },
+        orderBy: { createdAt: "desc" },
+        skip: slice.skip,
+        take: slice.take,
+      }),
+      this.prisma.packageChangeRequest.count({ where }),
+    ]);
+    return { items: requests.map(toPackageChangeRecord), total };
   }
 
   async findById(approvalId: string): Promise<Lookup<PackageChangeRecord>> {

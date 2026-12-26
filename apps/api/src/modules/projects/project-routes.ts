@@ -4,6 +4,7 @@ import type { TokenService } from "../../crypto/token-service.js";
 import { projectIdParamsSchema, projectUserParamsSchema } from "../../http/id-schemas.js";
 import { asyncHandler } from "../../http/async-handler.js";
 import { requireAuth } from "../../middleware/require-auth.js";
+import { paginationQuerySchema } from "../../http/pagination.js";
 import { validateBody, validateParams, validateQuery } from "../../middleware/validate.js";
 import type { UserRepository } from "../../repositories/user-repository.js";
 import {
@@ -33,7 +34,7 @@ export function createProjectRouter(deps: ProjectRouteDependencies) {
   const contributorParams = validateParams(projectUserParamsSchema);
 
   router.post(PROJECT_ROUTES.ROOT, auth, validateBody(createProjectSchema), asyncHandler(controller.create));
-  router.get(PROJECT_ROUTES.ROOT, auth, asyncHandler(controller.list));
+  router.get(PROJECT_ROUTES.ROOT, auth, validateQuery(paginationQuerySchema), asyncHandler(controller.list));
   router.post(PROJECT_ROUTES.IMPORT, auth, validateBody(importProjectSchema), asyncHandler(controller.importManifest));
   router.post(PROJECT_ROUTES.JOIN, auth, validateBody(joinProjectSchema), asyncHandler(controller.joinWithInviteKey));
   router.get(PROJECT_ROUTES.BY_ID, auth, projectParams, asyncHandler(controller.get));
@@ -45,7 +46,13 @@ export function createProjectRouter(deps: ProjectRouteDependencies) {
     validateBody(updateProjectSchema),
     asyncHandler(controller.rename),
   );
-  router.get(PROJECT_ROUTES.CONTRIBUTORS, auth, projectParams, asyncHandler(controller.listContributors));
+  router.get(
+    PROJECT_ROUTES.CONTRIBUTORS,
+    auth,
+    projectParams,
+    validateQuery(paginationQuerySchema),
+    asyncHandler(controller.listContributors),
+  );
   router.post(
     PROJECT_ROUTES.CONTRIBUTORS,
     auth,
@@ -76,10 +83,28 @@ export function createProjectRouter(deps: ProjectRouteDependencies) {
     asyncHandler(controller.updateManifest),
   );
   router.post(PROJECT_ROUTES.ARCHIVE, auth, projectParams, asyncHandler(controller.archive));
-  router.get(PROJECT_ROUTES.DEPENDENCIES, auth, projectParams, asyncHandler(controller.listDependencies));
+  router.get(
+    PROJECT_ROUTES.DEPENDENCIES,
+    auth,
+    projectParams,
+    validateQuery(paginationQuerySchema),
+    asyncHandler(controller.listDependencies),
+  );
   router.post(PROJECT_ROUTES.SCANS, auth, projectParams, asyncHandler(controller.scan));
-  router.get(PROJECT_ROUTES.SCANS, auth, projectParams, asyncHandler(controller.listScans));
-  router.get(PROJECT_ROUTES.AUDIT_LOGS, auth, projectParams, asyncHandler(controller.listAuditLogs));
+  router.get(
+    PROJECT_ROUTES.SCANS,
+    auth,
+    projectParams,
+    validateQuery(paginationQuerySchema),
+    asyncHandler(controller.listScans),
+  );
+  router.get(
+    PROJECT_ROUTES.AUDIT_LOGS,
+    auth,
+    projectParams,
+    validateQuery(paginationQuerySchema),
+    asyncHandler(controller.listAuditLogs),
+  );
   router.get(
     PROJECT_ROUTES.FINDINGS,
     auth,

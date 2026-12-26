@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { HTTP_STATUS } from "../../constants/index.js";
+import { readPaginationQuery } from "../../http/pagination.js";
 import { readUserId } from "../../middleware/require-auth.js";
 import type { PackageChangeService } from "../approvals/package-change-service.js";
 import { PACKAGE_CHANGE_STATUS } from "../dependencies/dependency-constants.js";
@@ -30,7 +31,12 @@ export class ProjectController {
   };
 
   list = async (request: Request, response: Response): Promise<void> => {
-    response.json(await this.deps.projectService.listForUser(readUserId(request)));
+    response.json(
+      await this.deps.projectService.listForUser(
+        readUserId(request),
+        readPaginationQuery(response.locals.validatedQuery),
+      ),
+    );
   };
 
   importManifest = async (request: Request, response: Response): Promise<void> => {
@@ -64,6 +70,7 @@ export class ProjectController {
     const members = await this.deps.projectService.listContributors(
       String(request.params.projectId),
       readUserId(request),
+      readPaginationQuery(response.locals.validatedQuery),
     );
     response.json(members);
   };
@@ -98,6 +105,7 @@ export class ProjectController {
     const scans = await this.deps.scanService.listForUser(
       String(request.params.projectId),
       readUserId(request),
+      readPaginationQuery(response.locals.validatedQuery),
     );
     response.json(scans);
   };
@@ -107,6 +115,7 @@ export class ProjectController {
       await this.deps.projectService.listAuditLogs(
         String(request.params.projectId),
         readUserId(request),
+        readPaginationQuery(response.locals.validatedQuery),
       ),
     );
   };
@@ -166,7 +175,12 @@ export class ProjectController {
   listDependencies = async (request: Request, response: Response): Promise<void> => {
     const projectId = String(request.params.projectId);
     await this.deps.projectAccess.requireMember(projectId, readUserId(request));
-    response.json(await this.deps.ingestionService.listCurrent(projectId));
+    response.json(
+      await this.deps.ingestionService.listCurrent(
+        projectId,
+        readPaginationQuery(response.locals.validatedQuery),
+      ),
+    );
   };
 
   scan = async (request: Request, response: Response): Promise<void> => {
@@ -183,16 +197,19 @@ export class ProjectController {
       scope?: "PROD" | "DEV";
       package?: string;
       packageName?: string;
+      page: number;
+      limit: number;
     };
-    const findings = await this.deps.findingService.list(
-      String(request.params.projectId),
-      readUserId(request),
-      {
+    const findings = await this.deps.findingService.list({
+      projectId: String(request.params.projectId),
+      userId: readUserId(request),
+      filters: {
         status: query.status,
         scope: query.scope,
         packageName: query.packageName ?? query.package,
       },
-    );
+      query: { page: query.page, limit: query.limit },
+    });
     response.json(findings);
   };
 }

@@ -7,6 +7,11 @@ import {
 import { ERROR_MESSAGES } from "../../constants/index.js";
 import { withTransaction } from "../../db/transaction.js";
 import { ForbiddenError, NotFoundError } from "../../errors/app-error.js";
+import {
+  toPageSlice,
+  toPaginated,
+  type PaginationQuery,
+} from "../../http/pagination.js";
 import type { AppRepositories } from "../../repositories/create-prisma-repositories.js";
 import type { DependencyRepository } from "../../repositories/dependency-repository.js";
 import type { ProjectRepository } from "../../repositories/project-repository.js";
@@ -163,17 +168,23 @@ export class DependencyIngestionService {
     }
   }
 
-  async listCurrent(projectId: string) {
-    const dependencies = await this.deps.dependencies.listCurrent(projectId);
-    return dependencies.map((dependency) => ({
-      id: dependency.id,
-      packageName: dependency.packageName,
-      scope: dependency.scope,
-      declaredRange: dependency.declaredRange,
-      resolvedVersion: dependency.resolvedVersion,
-      source: dependency.source,
-      resolutionStatus: dependency.resolutionStatus,
-    }));
+  async listCurrent(projectId: string, query: PaginationQuery) {
+    const page = await this.deps.dependencies.listCurrentPage(projectId, toPageSlice(query));
+    return toPaginated(
+      {
+        items: page.items.map((dependency) => ({
+          id: dependency.id,
+          packageName: dependency.packageName,
+          scope: dependency.scope,
+          declaredRange: dependency.declaredRange,
+          resolvedVersion: dependency.resolvedVersion,
+          source: dependency.source,
+          resolutionStatus: dependency.resolutionStatus,
+        })),
+        total: page.total,
+      },
+      query,
+    );
   }
 
   private async resolveAll(

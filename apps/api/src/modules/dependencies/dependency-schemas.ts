@@ -4,6 +4,7 @@ import {
   DependencyScope,
   FindingStatus,
 } from "@sscs/shared";
+import { paginationQuerySchema } from "../../http/pagination.js";
 import { DEPENDENCY_VALIDATION } from "./dependency-constants.js";
 
 export const importProjectSchema = z.object({
@@ -24,7 +25,7 @@ export const updateManifestSchema = z.object({
   packageLock: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const listFindingsQuerySchema = z.object({
+export const listFindingsQuerySchema = paginationQuerySchema.extend({
   status: z
     .enum([
       FindingStatus.OPEN,

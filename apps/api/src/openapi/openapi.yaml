@@ -387,15 +387,16 @@ paths:
       tags: [Projects]
       operationId: listProjects
       summary: List projects the user belongs to
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: Projects newest first
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Project"
+                $ref: "#/components/schemas/PaginatedProjects"
         "401":
           $ref: "#/components/responses/Unauthorized"
   /api/projects/import:
@@ -517,15 +518,15 @@ paths:
       summary: List project members
       parameters:
         - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: Project members
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ListedProjectMember"
+                $ref: "#/components/schemas/PaginatedProjectMembers"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -727,15 +728,15 @@ paths:
       summary: List current dependencies
       parameters:
         - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: Current dependencies, production first then package name
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Dependency"
+                $ref: "#/components/schemas/PaginatedDependencies"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -769,15 +770,15 @@ paths:
       summary: List scan history
       parameters:
         - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: Scan runs newest first
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ScanRun"
+                $ref: "#/components/schemas/PaginatedScanRuns"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -790,15 +791,15 @@ paths:
       description: Project members can read audit logs.
       parameters:
         - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: Audit logs newest first
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/AuditLog"
+                $ref: "#/components/schemas/PaginatedAuditLogs"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -829,15 +830,15 @@ paths:
           schema:
             type: string
             minLength: 1
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: Findings, production first then package name
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Finding"
+                $ref: "#/components/schemas/PaginatedFindings"
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":
@@ -880,9 +881,12 @@ paths:
       tags: [Alerts]
       operationId: listNotifications
       summary: List alerts and pending package-change approvals
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: Inbox with alerts and pending approvals
+          description: Inbox with paginated alerts and pending approvals
           content:
             application/json:
               schema:
@@ -942,15 +946,16 @@ paths:
         Returns one inbox item per notification. Email delivery does not create a
         second alert row. Re-importing the same dependency does not create a new
         advisory alert for a finding that already exists.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: In-app alerts newest first
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Alert"
+                $ref: "#/components/schemas/PaginatedAlerts"
         "401":
           $ref: "#/components/responses/Unauthorized"
   /api/alerts/{alertId}/read:
@@ -1008,6 +1013,21 @@ components:
       schema:
         type: string
         format: uuid
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
   responses:
     ValidationError:
       description: Request body or query failed validation
@@ -1436,18 +1456,126 @@ components:
           $ref: "#/components/schemas/PackageChangeApproval"
         applied:
           $ref: "#/components/schemas/ImportProjectResponse"
+    PaginatedProjects:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Project"
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+    PaginatedProjectMembers:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ListedProjectMember"
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+    PaginatedDependencies:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Dependency"
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+    PaginatedScanRuns:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScanRun"
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+    PaginatedAuditLogs:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLog"
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+    PaginatedFindings:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Finding"
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+    PaginatedAlerts:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alert"
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+    PaginatedApprovals:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PackageChangeApproval"
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
     NotificationInbox:
       type: object
       required: [alerts, approvals]
       properties:
         alerts:
-          type: array
-          items:
-            $ref: "#/components/schemas/Alert"
+          $ref: "#/components/schemas/PaginatedAlerts"
         approvals:
-          type: array
-          items:
-            $ref: "#/components/schemas/PackageChangeApproval"
+          $ref: "#/components/schemas/PaginatedApprovals"
     ContributorPackagePermission:
       type: string
       enum: [CANNOT_MODIFY, APPROVAL_REQUIRED, CAN_MODIFY]

@@ -41,12 +41,14 @@ test("import stores lockfile versions and creates findings", async () => {
       `${server.baseUrl}/api/projects/${imported.projectId}/dependencies`,
       { headers: { authorization: `Bearer ${token}` } },
     );
-    const dependencies = (await dependenciesResponse.json()) as Array<{
-      packageName: string;
-      resolvedVersion: string;
-      source: string;
-    }>;
-    const lodash = dependencies.find((dependency) => dependency.packageName === "lodash");
+    const dependencies = (await dependenciesResponse.json()) as {
+      items: Array<{
+        packageName: string;
+        resolvedVersion: string;
+        source: string;
+      }>;
+    };
+    const lodash = dependencies.items.find((dependency) => dependency.packageName === "lodash");
     assert.equal(lodash?.resolvedVersion, "4.17.21");
     assert.equal(lodash?.source, "LOCKFILE");
 
@@ -54,10 +56,12 @@ test("import stores lockfile versions and creates findings", async () => {
       `${server.baseUrl}/api/projects/${imported.projectId}/findings`,
       { headers: { authorization: `Bearer ${token}` } },
     );
-    const findings = (await findingsResponse.json()) as Array<{ id: string; osvId: string }>;
+    const findings = (await findingsResponse.json()) as {
+      items: Array<{ id: string; osvId: string }>;
+    };
     assert.equal(findingsResponse.status, 200);
-    assert.equal(findings.length, 1);
-    assert.equal(findings[0]?.osvId, "GHSA-TEST-LODASH");
+    assert.equal(findings.items.length, 1);
+    assert.equal(findings.items[0]?.osvId, "GHSA-TEST-LODASH");
 
     const reimport = await fetch(`${server.baseUrl}/api/projects/import`, {
       method: "POST",
@@ -75,10 +79,10 @@ test("import stores lockfile versions and creates findings", async () => {
       await fetch(`${server.baseUrl}/api/projects/${imported.projectId}/findings`, {
         headers: { authorization: `Bearer ${token}` },
       })
-    ).json()) as unknown[];
-    assert.equal(findingsAfter.length, 1);
+    ).json()) as { items: unknown[] };
+    assert.equal(findingsAfter.items.length, 1);
 
-    const ignoreResponse = await fetch(`${server.baseUrl}/api/findings/${findings[0]?.id}`, {
+    const ignoreResponse = await fetch(`${server.baseUrl}/api/findings/${findings.items[0]?.id}`, {
       method: "PATCH",
       headers: jsonAuth(token),
       body: JSON.stringify({ status: "IGNORED" }),
@@ -111,8 +115,8 @@ test("OSV failure records a failed scan", async () => {
       await fetch(`${server.baseUrl}/api/projects/${imported.projectId}/scans`, {
         headers: { authorization: `Bearer ${token}` },
       })
-    ).json()) as Array<{ status: string }>;
-    assert.equal(scans[0]?.status, "FAILED");
+    ).json()) as { items: Array<{ status: string }> };
+    assert.equal(scans.items[0]?.status, "FAILED");
   } finally {
     await server.close();
   }

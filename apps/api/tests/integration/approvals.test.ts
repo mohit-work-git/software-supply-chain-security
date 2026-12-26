@@ -53,8 +53,8 @@ test("approval required path waits for the owner and reject leaves packages unch
       await fetch(`${server.baseUrl}/api/notifications`, {
         headers: { authorization: `Bearer ${ownerToken}` },
       })
-    ).json()) as { alerts: unknown[]; approvals: Array<{ id: string }> };
-    assert.equal(inbox.approvals[0]?.id, pending.approval.id);
+    ).json()) as { alerts: { items: unknown[] }; approvals: { items: Array<{ id: string }> } };
+    assert.equal(inbox.approvals.items[0]?.id, pending.approval.id);
 
     const rejectResponse = await fetch(
       `${server.baseUrl}/api/approvals/${pending.approval.id}/reject`,
@@ -66,8 +66,8 @@ test("approval required path waits for the owner and reject leaves packages unch
       await fetch(`${server.baseUrl}/api/projects/${project.id}/dependencies`, {
         headers: { authorization: `Bearer ${ownerToken}` },
       })
-    ).json()) as unknown[];
-    assert.equal(dependencies.length, 0);
+    ).json()) as { items: unknown[] };
+    assert.equal(dependencies.items.length, 0);
 
     const secondPending = (await (
       await fetch(`${server.baseUrl}/api/projects/${project.id}/manifest`, {
@@ -86,8 +86,8 @@ test("approval required path waits for the owner and reject leaves packages unch
       await fetch(`${server.baseUrl}/api/projects/${project.id}/dependencies`, {
         headers: { authorization: `Bearer ${ownerToken}` },
       })
-    ).json()) as Array<{ packageName: string }>;
-    assert.equal(applied[0]?.packageName, "lodash");
+    ).json()) as { items: Array<{ packageName: string }> };
+    assert.equal(applied.items[0]?.packageName, "lodash");
 
     const secondApprove = await fetch(
       `${server.baseUrl}/api/approvals/${secondPending.approval.id}/approve`,

@@ -30,14 +30,14 @@ test("cron rescan requires the secret and skips archived projects", async () => 
       await fetch(`${server.baseUrl}/api/projects/${project.id}/scans`, {
         headers: { authorization: `Bearer ${token}` },
       })
-    ).json()) as unknown[];
-    assert.ok(scansAfter.length >= 1);
+    ).json()) as { items: unknown[] };
+    assert.ok(scansAfter.items.length >= 1);
 
     await fetch(`${server.baseUrl}/api/projects/${project.id}/archive`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
     });
-    const scansBeforeSkip = scansAfter.length;
+    const scansBeforeSkip = scansAfter.items.length;
     await fetch(`${server.baseUrl}/api/jobs/rescan`, {
       headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
     });
@@ -45,8 +45,8 @@ test("cron rescan requires the secret and skips archived projects", async () => 
       await fetch(`${server.baseUrl}/api/projects/${project.id}/scans`, {
         headers: { authorization: `Bearer ${token}` },
       })
-    ).json()) as unknown[];
-    assert.equal(scansAfterSkip.length, scansBeforeSkip);
+    ).json()) as { items: unknown[] };
+    assert.equal(scansAfterSkip.items.length, scansBeforeSkip);
   } finally {
     await server.close();
   }

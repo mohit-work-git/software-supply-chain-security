@@ -112,4 +112,6 @@ npm run lint --workspace=@sscs/api
 | POST | `/api/alerts/:alertId/read` |
 | GET | `/api/jobs/rescan` |
 
+Collection routes accept `page` (default 1) and `limit` (default 50, max 100) and return `{ items, page, limit, total }`. `GET /api/notifications` paginates `alerts` and `approvals` independently with the same query.
+
 The OpenAPI contract lives in [`apps/api/src/openapi/openapi.yaml`](apps/api/src/openapi/openapi.yaml).

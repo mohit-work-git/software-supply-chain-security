@@ -4,6 +4,11 @@ import type { IVulnerabilitySource } from "../../adapters/osv/vulnerability-sour
 import { ERROR_MESSAGES, LOG_MESSAGES } from "../../constants/index.js";
 import { withTransaction } from "../../db/transaction.js";
 import { NotFoundError } from "../../errors/app-error.js";
+import {
+  toPageSlice,
+  toPaginated,
+  type PaginationQuery,
+} from "../../http/pagination.js";
 import { logger } from "../../logger/logger.js";
 import type { DependencyRepository } from "../../repositories/dependency-repository.js";
 import type { ProjectRepository } from "../../repositories/project-repository.js";
@@ -41,18 +46,24 @@ export class VulnerabilityScanService {
     return this.scanProject(projectId, userId);
   }
 
-  async listForUser(projectId: string, userId: string) {
+  async listForUser(projectId: string, userId: string, query: PaginationQuery) {
     await this.deps.projectAccess.requireMember(projectId, userId);
-    const scans = await this.deps.scanRuns.listForProject(projectId);
-    return scans.map((scan) => ({
-      id: scan.id,
-      status: scan.status,
-      startedAt: scan.startedAt.toISOString(),
-      finishedAt: scan.finishedAt?.toISOString() ?? null,
-      error: scan.error,
-      queried: scan.queried,
-      newFindings: scan.newFindings,
-    }));
+    const page = await this.deps.scanRuns.listForProject(projectId, toPageSlice(query));
+    return toPaginated(
+      {
+        items: page.items.map((scan) => ({
+          id: scan.id,
+          status: scan.status,
+          startedAt: scan.startedAt.toISOString(),
+          finishedAt: scan.finishedAt?.toISOString() ?? null,
+          error: scan.error,
+          queried: scan.queried,
+          newFindings: scan.newFindings,
+        })),
+        total: page.total,
+      },
+      query,
+    );
   }
 
   async scanProject(projectId: string, actorId: string): Promise<ScanResult> {

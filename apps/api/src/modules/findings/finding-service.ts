@@ -1,6 +1,11 @@
-import { AuditAction, DependencyScope, FindingStatus, MemberRole } from "@sscs/shared";
+import { AuditAction, FindingStatus, MemberRole } from "@sscs/shared";
 import { ERROR_MESSAGES } from "../../constants/index.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../errors/app-error.js";
+import {
+  toPageSlice,
+  toPaginated,
+  type PaginationQuery,
+} from "../../http/pagination.js";
 import type { FindingRepository } from "../../repositories/finding-repository.js";
 import type { FindingDetails, FindingListFilters } from "../../repositories/records.js";
 import type { AuditService } from "../audit/audit-service.js";
@@ -13,10 +18,22 @@ export class FindingService {
     private readonly auditService: AuditService,
   ) {}
 
-  async list(projectId: string, userId: string, filters: FindingListFilters) {
-    await this.projectAccess.requireMember(projectId, userId);
-    const findings = await this.findings.listCurrentForProject(projectId, filters);
-    return findings.map((finding) => this.toFindingDto(finding)).sort(compareFindings);
+  async list(input: {
+    projectId: string;
+    userId: string;
+    filters: FindingListFilters;
+    query: PaginationQuery;
+  }) {
+    await this.projectAccess.requireMember(input.projectId, input.userId);
+    const page = await this.findings.listCurrentForProject(
+      input.projectId,
+      input.filters,
+      toPageSlice(input.query),
+    );
+    return toPaginated(
+      { items: page.items.map((finding) => this.toFindingDto(finding)), total: page.total },
+      input.query,
+    );
   }
 
   async updateStatus(findingId: string, userId: string, status: "IGNORED" | "FIXED") {
@@ -67,14 +84,4 @@ export class FindingService {
       lastSeen: finding.lastSeen.toISOString(),
     };
   }
-}
-
-function compareFindings(
-  left: { scope: string; packageName: string },
-  right: { scope: string; packageName: string },
-): number {
-  if (left.scope !== right.scope) {
-    return left.scope === DependencyScope.PROD ? -1 : 1;
-  }
-  return left.packageName.localeCompare(right.packageName);
 }

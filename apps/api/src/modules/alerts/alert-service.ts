@@ -2,6 +2,11 @@ import { AlertChannel } from "@sscs/shared";
 import type { INotificationService } from "../../adapters/email/notification-service.js";
 import { ERROR_MESSAGES, LOG_MESSAGES } from "../../constants/index.js";
 import { ForbiddenError, NotFoundError } from "../../errors/app-error.js";
+import {
+  toPageSlice,
+  toPaginated,
+  type PaginationQuery,
+} from "../../http/pagination.js";
 import { logger } from "../../logger/logger.js";
 import type { AlertRepository } from "../../repositories/alert-repository.js";
 import type { AlertRecord } from "../../repositories/records.js";
@@ -36,9 +41,12 @@ export class AlertService {
     return this.createAlerts(target);
   }
 
-  async listForUser(userId: string) {
-    const alerts = await this.alerts.listForUser(userId);
-    return alerts.map((alert) => this.toAlertDto(alert));
+  async listForUser(userId: string, query: PaginationQuery) {
+    const page = await this.alerts.listForUser(userId, toPageSlice(query));
+    return toPaginated(
+      { items: page.items.map((alert) => this.toAlertDto(alert)), total: page.total },
+      query,
+    );
   }
 
   async markRead(alertId: string, userId: string) {

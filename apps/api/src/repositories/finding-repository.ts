@@ -1,5 +1,6 @@
 import { FindingStatus } from "@sscs/shared";
 import type { DatabaseClient } from "../db/prisma.js";
+import type { Page, PageSlice } from "../http/pagination.js";
 import { toFindingDetails } from "./finding-mapper.js";
 import { lookupFromNullable, type Lookup } from "./lookup.js";
 import type {
@@ -17,7 +18,11 @@ export interface FindingRepository {
   refresh(findingId: string, seenAt: Date, status: FindingDetails["status"]): Promise<void>;
   listUnresolvedForDependency(dependencyId: string): Promise<OpenFindingRecord[]>;
   markResolved(findingId: string): Promise<void>;
-  listCurrentForProject(projectId: string, filters: FindingListFilters): Promise<FindingDetails[]>;
+  listCurrentForProject(
+    projectId: string,
+    filters: FindingListFilters,
+    slice: PageSlice,
+  ): Promise<Page<FindingDetails>>;
   findById(findingId: string): Promise<Lookup<FindingDetails>>;
   updateStatus(findingId: string, status: FindingDetails["status"]): Promise<FindingDetails>;
 }
@@ -70,20 +75,31 @@ export class PrismaFindingRepository implements FindingRepository {
     });
   }
 
-  async listCurrentForProject(projectId: string, filters: FindingListFilters) {
-    const findings = await this.prisma.finding.findMany({
-      where: {
-        dependency: {
-          projectId,
-          isCurrent: true,
-          ...(filters.scope ? { scope: filters.scope } : {}),
-          ...(filters.packageName ? { packageName: filters.packageName } : {}),
-        },
-        ...(filters.status ? { status: filters.status } : {}),
+  async listCurrentForProject(
+    projectId: string,
+    filters: FindingListFilters,
+    slice: PageSlice,
+  ) {
+    const where = {
+      dependency: {
+        projectId,
+        isCurrent: true,
+        ...(filters.scope ? { scope: filters.scope } : {}),
+        ...(filters.packageName ? { packageName: filters.packageName } : {}),
       },
-      include: { dependency: true, advisory: true },
-    });
-    return findings.map(toFindingDetails);
+      ...(filters.status ? { status: filters.status } : {}),
+    };
+    const [findings, total] = await Promise.all([
+      this.prisma.finding.findMany({
+        where,
+        include: { dependency: true, advisory: true },
+        orderBy: [{ dependency: { scope: "desc" } }, { dependency: { packageName: "asc" } }],
+        skip: slice.skip,
+        take: slice.take,
+      }),
+      this.prisma.finding.count({ where }),
+    ]);
+    return { items: findings.map(toFindingDetails), total };
   }
 
   async findById(findingId: string) {

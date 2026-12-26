@@ -1,5 +1,6 @@
 import { ContributorPackagePermission, MemberRole } from "@sscs/shared";
 import type { DatabaseClient } from "../db/prisma.js";
+import type { Page, PageSlice } from "../http/pagination.js";
 import { lookupFromNullable, missing, type Lookup } from "./lookup.js";
 import type {
   ActiveProjectRecord,
@@ -20,7 +21,7 @@ export interface ProjectRepository {
     name: string;
     contributorPackagePermission: ContributorPackagePermission;
   }): Promise<ProjectRecord>;
-  listForMember(userId: string): Promise<ProjectRecord[]>;
+  listForMember(userId: string, slice: PageSlice): Promise<Page<ProjectRecord>>;
   rename(projectId: string, name: string): Promise<ProjectRecord>;
   archive(projectId: string): Promise<ProjectRecord>;
   delete(projectId: string): Promise<void>;
@@ -30,7 +31,7 @@ export interface ProjectRepository {
     inviteKey: string,
     expiresAt: Date,
   ): Promise<{ inviteKey: string; expiresAt: Date }>;
-  listMembers(projectId: string): Promise<ProjectMemberRecord[]>;
+  listMembers(projectId: string, slice: PageSlice): Promise<Page<ProjectMemberRecord>>;
   removeMember(projectId: string, userId: string): Promise<void>;
   findMembership(projectId: string, userId: string): Promise<Lookup<MembershipRecord>>;
   upsertContributor(projectId: string, userId: string): Promise<void>;
@@ -89,13 +90,22 @@ export class PrismaProjectRepository implements ProjectRepository {
     return toProjectRecord(project);
   }
 
-  async listForMember(userId: string): Promise<ProjectRecord[]> {
-    const memberships = await this.prisma.projectMember.findMany({
-      where: { userId },
-      include: { project: true },
-      orderBy: { project: { createdAt: "desc" } },
-    });
-    return memberships.map((membership) => toProjectRecord(membership.project));
+  async listForMember(userId: string, slice: PageSlice): Promise<Page<ProjectRecord>> {
+    const where = { userId };
+    const [memberships, total] = await Promise.all([
+      this.prisma.projectMember.findMany({
+        where,
+        include: { project: true },
+        orderBy: { project: { createdAt: "desc" } },
+        skip: slice.skip,
+        take: slice.take,
+      }),
+      this.prisma.projectMember.count({ where }),
+    ]);
+    return {
+      items: memberships.map((membership) => toProjectRecord(membership.project)),
+      total,
+    };
   }
 
   async rename(projectId: string, name: string): Promise<ProjectRecord> {
@@ -150,19 +160,31 @@ export class PrismaProjectRepository implements ProjectRepository {
     };
   }
 
-  async listMembers(projectId: string): Promise<ProjectMemberRecord[]> {
-    const members = await this.prisma.projectMember.findMany({
-      where: { projectId },
-      include: { user: true },
-      orderBy: { user: { email: "asc" } },
-    });
+  async listMembers(
+    projectId: string,
+    slice: PageSlice,
+  ): Promise<Page<ProjectMemberRecord>> {
+    const where = { projectId };
+    const [members, total] = await Promise.all([
+      this.prisma.projectMember.findMany({
+        where,
+        include: { user: true },
+        orderBy: { user: { email: "asc" } },
+        skip: slice.skip,
+        take: slice.take,
+      }),
+      this.prisma.projectMember.count({ where }),
+    ]);
 
-    return members.map((member) => ({
-      userId: member.userId,
-      name: member.user.name,
-      email: member.user.email,
-      role: member.role,
-    }));
+    return {
+      items: members.map((member) => ({
+        userId: member.userId,
+        name: member.user.name,
+        email: member.user.email,
+        role: member.role,
+      })),
+      total,
+    };
   }
 
   async removeMember(projectId: string, userId: string): Promise<void> {

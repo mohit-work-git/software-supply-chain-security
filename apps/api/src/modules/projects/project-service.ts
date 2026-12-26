@@ -8,6 +8,11 @@ import {
   isInviteKeyExpired,
 } from "../../crypto/invite-key.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../errors/app-error.js";
+import {
+  toPageSlice,
+  toPaginated,
+  type PaginationQuery,
+} from "../../http/pagination.js";
 import type { ProjectRepository } from "../../repositories/project-repository.js";
 import type { UserRepository } from "../../repositories/user-repository.js";
 import type { AuditService } from "../audit/audit-service.js";
@@ -41,9 +46,12 @@ export class ProjectService {
     return this.toProjectDto(project);
   }
 
-  async listForUser(userId: string) {
-    const projects = await this.deps.projects.listForMember(userId);
-    return projects.map((project) => this.toProjectDto(project));
+  async listForUser(userId: string, query: PaginationQuery) {
+    const page = await this.deps.projects.listForMember(userId, toPageSlice(query));
+    return toPaginated(
+      { items: page.items.map((project) => this.toProjectDto(project)), total: page.total },
+      query,
+    );
   }
 
   async getForUser(projectId: string, userId: string) {
@@ -87,9 +95,9 @@ export class ProjectService {
     };
   }
 
-  async listContributors(projectId: string, userId: string) {
+  async listContributors(projectId: string, userId: string, query: PaginationQuery) {
     await this.deps.projectAccess.requireMember(projectId, userId);
-    return this.deps.projects.listMembers(projectId);
+    return toPaginated(await this.deps.projects.listMembers(projectId, toPageSlice(query)), query);
   }
 
   async removeContributor(projectId: string, ownerId: string, contributorId: string) {
@@ -181,9 +189,9 @@ export class ProjectService {
     await this.deps.projects.delete(projectId);
   }
 
-  async listAuditLogs(projectId: string, userId: string) {
+  async listAuditLogs(projectId: string, userId: string, query: PaginationQuery) {
     await this.deps.projectAccess.requireMember(projectId, userId);
-    return this.deps.auditService.listForProject(projectId);
+    return this.deps.auditService.listForProject(projectId, query);
   }
 
   private async ensureInviteKey(projectId: string) {

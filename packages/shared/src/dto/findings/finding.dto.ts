@@ -5,6 +5,8 @@ export type ListFindingsQueryDto = {
   status?: FindingStatus;
   scope?: DependencyScope;
   packageName?: string;
+  page?: number;
+  limit?: number;
 };
 
 export type UpdateFindingRequestDto = {

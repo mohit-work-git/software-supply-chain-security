@@ -49,9 +49,9 @@ test("contributor cannot update a finding", async () => {
       await fetch(`${server.baseUrl}/api/projects/${imported.projectId}/findings`, {
         headers: { authorization: `Bearer ${contributorToken}` },
       })
-    ).json()) as Array<{ id: string }>;
+    ).json()) as { items: Array<{ id: string }> };
 
-    const updateResponse = await fetch(`${server.baseUrl}/api/findings/${findings[0]?.id}`, {
+    const updateResponse = await fetch(`${server.baseUrl}/api/findings/${findings.items[0]?.id}`, {
       method: "PATCH",
       headers: jsonAuth(contributorToken),
       body: JSON.stringify({ status: "FIXED" }),

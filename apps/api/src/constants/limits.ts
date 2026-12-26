@@ -41,3 +41,7 @@ export const HTTP_NOT_FOUND = 404;
 export const NPM_SCOPED_PACKAGE_ENCODED_AT = "%40";
 export const NPM_SCOPE_PREFIX = "@";
 export const MIN_RESCAN_INTERVAL_HOURS = 1;
+
+export const DEFAULT_PAGE = 1;
+export const DEFAULT_PAGE_LIMIT = 50;
+export const MAX_PAGE_LIMIT = 100;

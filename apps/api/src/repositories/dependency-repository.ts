@@ -1,5 +1,6 @@
 import { ResolutionStatus } from "@sscs/shared";
 import type { DatabaseClient } from "../db/prisma.js";
+import type { Page, PageSlice } from "../http/pagination.js";
 import type { DependencyRecord, ResolvedDependencyRecord } from "./records.js";
 
 export type NewDependency = {
@@ -17,6 +18,7 @@ export interface DependencyRepository {
   updateCurrent(dependencyId: string, dependency: NewDependency): Promise<DependencyRecord>;
   markMissingAsHistorical(projectId: string, currentIds: string[]): Promise<void>;
   listCurrent(projectId: string): Promise<DependencyRecord[]>;
+  listCurrentPage(projectId: string, slice: PageSlice): Promise<Page<DependencyRecord>>;
   listResolvedCurrent(projectId: string): Promise<ResolvedDependencyRecord[]>;
 }
 
@@ -58,9 +60,23 @@ export class PrismaDependencyRepository implements DependencyRepository {
   async listCurrent(projectId: string): Promise<DependencyRecord[]> {
     const dependencies = await this.prisma.dependency.findMany({
       where: { projectId, isCurrent: true },
-      orderBy: [{ scope: "asc" }, { packageName: "asc" }],
+      orderBy: [{ scope: "desc" }, { packageName: "asc" }],
     });
     return dependencies.map(toDependencyRecord);
+  }
+
+  async listCurrentPage(projectId: string, slice: PageSlice): Promise<Page<DependencyRecord>> {
+    const where = { projectId, isCurrent: true };
+    const [dependencies, total] = await Promise.all([
+      this.prisma.dependency.findMany({
+        where,
+        orderBy: [{ scope: "desc" }, { packageName: "asc" }],
+        skip: slice.skip,
+        take: slice.take,
+      }),
+      this.prisma.dependency.count({ where }),
+    ]);
+    return { items: dependencies.map(toDependencyRecord), total };
   }
 
   async listResolvedCurrent(projectId: string): Promise<ResolvedDependencyRecord[]> {

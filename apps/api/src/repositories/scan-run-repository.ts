@@ -1,5 +1,6 @@
 import { ScanStatus } from "@sscs/shared";
 import type { DatabaseClient } from "../db/prisma.js";
+import type { Page, PageSlice } from "../http/pagination.js";
 import type { ScanRunDetails, ScanRunRecord } from "./records.js";
 
 export interface ScanRunRepository {
@@ -10,7 +11,7 @@ export interface ScanRunRepository {
     newFindings: number;
   }): Promise<ScanRunRecord>;
   recordFailure(input: { projectId: string; startedAt: Date; error: string }): Promise<ScanRunRecord>;
-  listForProject(projectId: string): Promise<ScanRunDetails[]>;
+  listForProject(projectId: string, slice: PageSlice): Promise<Page<ScanRunDetails>>;
 }
 
 export class PrismaScanRunRepository implements ScanRunRepository {
@@ -52,19 +53,28 @@ export class PrismaScanRunRepository implements ScanRunRepository {
     return { id: scan.id };
   }
 
-  async listForProject(projectId: string): Promise<ScanRunDetails[]> {
-    const scans = await this.prisma.scanRun.findMany({
-      where: { projectId },
-      orderBy: { startedAt: "desc" },
-    });
-    return scans.map((scan) => ({
-      id: scan.id,
-      status: scan.status,
-      startedAt: scan.startedAt,
-      finishedAt: scan.finishedAt,
-      error: scan.error,
-      queried: scan.queried,
-      newFindings: scan.newFindings,
-    }));
+  async listForProject(projectId: string, slice: PageSlice): Promise<Page<ScanRunDetails>> {
+    const where = { projectId };
+    const [scans, total] = await Promise.all([
+      this.prisma.scanRun.findMany({
+        where,
+        orderBy: { startedAt: "desc" },
+        skip: slice.skip,
+        take: slice.take,
+      }),
+      this.prisma.scanRun.count({ where }),
+    ]);
+    return {
+      items: scans.map((scan) => ({
+        id: scan.id,
+        status: scan.status,
+        startedAt: scan.startedAt,
+        finishedAt: scan.finishedAt,
+        error: scan.error,
+        queried: scan.queried,
+        newFindings: scan.newFindings,
+      })),
+      total,
+    };
   }
 }

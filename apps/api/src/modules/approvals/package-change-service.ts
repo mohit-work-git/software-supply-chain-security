@@ -8,6 +8,11 @@ import {
 import { ERROR_MESSAGES } from "../../constants/index.js";
 import { withTransaction } from "../../db/transaction.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../errors/app-error.js";
+import {
+  toPageSlice,
+  toPaginated,
+  type PaginationQuery,
+} from "../../http/pagination.js";
 import type { PackageChangeRepository } from "../../repositories/package-change-repository.js";
 import type { PackageChangeRecord } from "../../repositories/records.js";
 import type { AlertService } from "../alerts/alert-service.js";
@@ -66,9 +71,12 @@ export class PackageChangeService {
     throw new ForbiddenError(ERROR_MESSAGES.CONTRIBUTOR_CANNOT_MODIFY);
   }
 
-  async listForUser(userId: string) {
-    const requests = await this.deps.packageChanges.listForUser(userId);
-    return requests.map((request) => this.toApprovalDto(request));
+  async listForUser(userId: string, query: PaginationQuery) {
+    const page = await this.deps.packageChanges.listForUser(userId, toPageSlice(query));
+    return toPaginated(
+      { items: page.items.map((request) => this.toApprovalDto(request)), total: page.total },
+      query,
+    );
   }
 
   async approve(approvalId: string, ownerId: string) {

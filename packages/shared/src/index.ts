@@ -47,3 +47,4 @@ export type {
   FindingDto,
 } from "./dto/findings/finding.dto.js";
 export type { AlertDto } from "./dto/alerts/alert.dto.js";
+export type { PaginatedDto, PaginationQueryDto } from "./dto/pagination.dto.js";
