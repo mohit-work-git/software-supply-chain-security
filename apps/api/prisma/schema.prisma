@@ -103,6 +103,7 @@ model Project {
   archived                     Boolean                      @default(false)
   contributorPackagePermission ContributorPackagePermission @default(CANNOT_MODIFY)
   inviteKey                    String?                      @unique
+  inviteKeyCipher              String?
   inviteKeyExpiresAt           DateTime?
   createdAt                    DateTime                     @default(now())
   updatedAt                    DateTime                     @updatedAt

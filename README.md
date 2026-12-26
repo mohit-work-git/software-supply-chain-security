@@ -114,4 +114,6 @@ npm run lint --workspace=@sscs/api
 
 Collection routes accept `page` (default 1) and `limit` (default 50, max 100) and return `{ items, page, limit, total }`. `GET /api/notifications` paginates `alerts` and `approvals` independently with the same query.
 
+Invite keys are stored as lookup hashes. The owner can still read the current key because it is encrypted at rest with the JWT secret. Rotating `JWT_SECRET` invalidates existing invite lookup and decryption.
+
 The OpenAPI contract lives in [`apps/api/src/openapi/openapi.yaml`](apps/api/src/openapi/openapi.yaml).

@@ -10,6 +10,7 @@ import { OsvVulnerabilitySource } from "./adapters/osv/osv-vulnerability-source.
 import type { IVulnerabilitySource } from "./adapters/osv/vulnerability-source.js";
 import { env } from "./config/env.js";
 import { API_PATHS, JSON_BODY_LIMIT } from "./constants/index.js";
+import { InviteKeyProtector } from "./crypto/invite-key-protector.js";
 import { PasswordHasher } from "./crypto/password-hasher.js";
 import { TokenService } from "./crypto/token-service.js";
 import { prisma } from "./db/prisma.js";
@@ -129,6 +130,7 @@ export function createApp(overrides: AppOverrides = {}) {
     projectAccess,
     auditService,
     emailNotificationService,
+    inviteKeyProtector: new InviteKeyProtector(env.jwtSecret),
   });
   const rescanJob = new RescanJob(repositories.projects, scanService, env.rescanIntervalHours);
 

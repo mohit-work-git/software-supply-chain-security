@@ -7,6 +7,7 @@ import {
   inviteKeyExpiry,
   isInviteKeyExpired,
 } from "../../crypto/invite-key.js";
+import type { InviteKeyProtector } from "../../crypto/invite-key-protector.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../errors/app-error.js";
 import {
   toPageSlice,
@@ -25,6 +26,7 @@ export type ProjectServiceDependencies = {
   projectAccess: ProjectAccessService;
   auditService: AuditService;
   emailNotificationService: INotificationService;
+  inviteKeyProtector: InviteKeyProtector;
 };
 
 export class ProjectService {
@@ -152,7 +154,7 @@ export class ProjectService {
   }
 
   async joinWithInviteKey(userId: string, inviteKey: string) {
-    const projectLookup = await this.deps.projects.findByInviteKey(inviteKey);
+    const projectLookup = await this.findProjectByInviteKey(inviteKey);
     if (!projectLookup.found) {
       throw new NotFoundError(ERROR_MESSAGES.INVALID_INVITE_KEY);
     }
@@ -197,13 +199,71 @@ export class ProjectService {
   private async ensureInviteKey(projectId: string) {
     const existing = await this.deps.projects.readInvite(projectId);
     if (existing && !isInviteKeyExpired(existing.expiresAt, new Date()) && existing.expiresAt) {
-      return { inviteKey: existing.inviteKey, expiresAt: existing.expiresAt };
+      const inviteKey = this.revealInviteKey(existing);
+      if (inviteKey) {
+        await this.migrateLegacyInvite(projectId, existing, inviteKey, existing.expiresAt);
+        return { inviteKey, expiresAt: existing.expiresAt };
+      }
     }
     return this.rotateInviteKey(projectId);
   }
 
-  private rotateInviteKey(projectId: string) {
-    return this.deps.projects.saveInviteKey(projectId, createInviteKey(), inviteKeyExpiry(new Date()));
+  private async rotateInviteKey(projectId: string) {
+    const inviteKey = createInviteKey();
+    const expiresAt = inviteKeyExpiry(new Date());
+    await this.persistInviteKey(projectId, inviteKey, expiresAt);
+    return { inviteKey, expiresAt };
+  }
+
+  private async findProjectByInviteKey(inviteKey: string) {
+    const hashed = await this.deps.projects.findByInviteLookup(
+      this.deps.inviteKeyProtector.lookupHash(inviteKey),
+    );
+    if (hashed.found) {
+      return hashed;
+    }
+
+    const legacy = await this.deps.projects.findByLegacyInviteKey(inviteKey);
+    if (!legacy.found) {
+      return legacy;
+    }
+
+    const stored = await this.deps.projects.readInvite(legacy.record.id);
+    if (stored?.expiresAt) {
+      await this.persistInviteKey(legacy.record.id, inviteKey, stored.expiresAt);
+    }
+    return legacy;
+  }
+
+  private revealInviteKey(stored: {
+    lookupHash: string;
+    cipher: string | null;
+  }): string | null {
+    return this.deps.inviteKeyProtector.reveal({
+      lookupHash: stored.lookupHash,
+      cipher: stored.cipher,
+    });
+  }
+
+  private async migrateLegacyInvite(
+    projectId: string,
+    stored: { cipher: string | null },
+    inviteKey: string,
+    expiresAt: Date,
+  ) {
+    if (stored.cipher) {
+      return;
+    }
+    await this.persistInviteKey(projectId, inviteKey, expiresAt);
+  }
+
+  private persistInviteKey(projectId: string, inviteKey: string, expiresAt: Date) {
+    return this.deps.projects.saveInviteKey({
+      projectId,
+      lookupHash: this.deps.inviteKeyProtector.lookupHash(inviteKey),
+      cipher: this.deps.inviteKeyProtector.encrypt(inviteKey),
+      expiresAt,
+    });
   }
 
   private toProjectDto(project: {

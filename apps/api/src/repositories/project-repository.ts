@@ -14,8 +14,11 @@ export interface ProjectRepository {
   findById(projectId: string): Promise<Lookup<ProjectRecord>>;
   findByIdWithOwner(projectId: string): Promise<Lookup<ProjectWithOwner>>;
   findByOwnerAndName(ownerId: string, name: string): Promise<Lookup<ProjectRecord>>;
-  findByInviteKey(inviteKey: string): Promise<Lookup<ProjectRecord>>;
-  readInvite(projectId: string): Promise<{ inviteKey: string; expiresAt: Date | null } | null>;
+  findByInviteLookup(lookupHash: string): Promise<Lookup<ProjectRecord>>;
+  findByLegacyInviteKey(inviteKey: string): Promise<Lookup<ProjectRecord>>;
+  readInvite(
+    projectId: string,
+  ): Promise<{ lookupHash: string; cipher: string | null; expiresAt: Date | null } | null>;
   createWithOwnerMembership(input: {
     ownerId: string;
     name: string;
@@ -26,11 +29,12 @@ export interface ProjectRepository {
   archive(projectId: string): Promise<ProjectRecord>;
   delete(projectId: string): Promise<void>;
   deleteOwnedBy(ownerId: string): Promise<void>;
-  saveInviteKey(
-    projectId: string,
-    inviteKey: string,
-    expiresAt: Date,
-  ): Promise<{ inviteKey: string; expiresAt: Date }>;
+  saveInviteKey(input: {
+    projectId: string;
+    lookupHash: string;
+    cipher: string;
+    expiresAt: Date;
+  }): Promise<void>;
   listMembers(projectId: string, slice: PageSlice): Promise<Page<ProjectMemberRecord>>;
   removeMember(projectId: string, userId: string): Promise<void>;
   findMembership(projectId: string, userId: string): Promise<Lookup<MembershipRecord>>;
@@ -62,8 +66,15 @@ export class PrismaProjectRepository implements ProjectRepository {
     });
   }
 
-  async findByInviteKey(inviteKey: string): Promise<Lookup<ProjectRecord>> {
-    const project = await this.prisma.project.findUnique({ where: { inviteKey } });
+  async findByInviteLookup(lookupHash: string): Promise<Lookup<ProjectRecord>> {
+    const project = await this.prisma.project.findUnique({ where: { inviteKey: lookupHash } });
+    return lookupFromNullable(project ? toProjectRecord(project) : null);
+  }
+
+  async findByLegacyInviteKey(inviteKey: string): Promise<Lookup<ProjectRecord>> {
+    const project = await this.prisma.project.findFirst({
+      where: { inviteKey, inviteKeyCipher: null },
+    });
     return lookupFromNullable(project ? toProjectRecord(project) : null);
   }
 
@@ -131,33 +142,37 @@ export class PrismaProjectRepository implements ProjectRepository {
 
   async readInvite(
     projectId: string,
-  ): Promise<{ inviteKey: string; expiresAt: Date | null } | null> {
+  ): Promise<{ lookupHash: string; cipher: string | null; expiresAt: Date | null } | null> {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
-      select: { inviteKey: true, inviteKeyExpiresAt: true },
+      select: { inviteKey: true, inviteKeyCipher: true, inviteKeyExpiresAt: true },
     });
 
     if (!project?.inviteKey) {
       return null;
     }
 
-    return { inviteKey: project.inviteKey, expiresAt: project.inviteKeyExpiresAt };
+    return {
+      lookupHash: project.inviteKey,
+      cipher: project.inviteKeyCipher,
+      expiresAt: project.inviteKeyExpiresAt,
+    };
   }
 
-  async saveInviteKey(
-    projectId: string,
-    inviteKey: string,
-    expiresAt: Date,
-  ): Promise<{ inviteKey: string; expiresAt: Date }> {
-    const project = await this.prisma.project.update({
-      where: { id: projectId },
-      data: { inviteKey, inviteKeyExpiresAt: expiresAt },
+  async saveInviteKey(input: {
+    projectId: string;
+    lookupHash: string;
+    cipher: string;
+    expiresAt: Date;
+  }): Promise<void> {
+    await this.prisma.project.update({
+      where: { id: input.projectId },
+      data: {
+        inviteKey: input.lookupHash,
+        inviteKeyCipher: input.cipher,
+        inviteKeyExpiresAt: input.expiresAt,
+      },
     });
-
-    return {
-      inviteKey: project.inviteKey ?? inviteKey,
-      expiresAt: project.inviteKeyExpiresAt ?? expiresAt,
-    };
   }
 
   async listMembers(
