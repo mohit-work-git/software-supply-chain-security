@@ -5,12 +5,13 @@ import { LOG_MESSAGES } from "./constants/index.js";
 import { prisma } from "./db/prisma.js";
 import { logger } from "./logger/logger.js";
 
-const { app } = createApp();
+const { app, rescanJob } = createApp();
 
 export default app;
 
 const server = app.listen(env.port, () => {
   logger.info({ port: env.port }, LOG_MESSAGES.API_LISTENING);
+  rescanJob.start();
 });
 
 async function shutdown(signal: string): Promise<void> {

@@ -13,6 +13,7 @@ import { API_PATHS, JSON_BODY_LIMIT } from "./constants/index.js";
 import { PasswordHasher } from "./crypto/password-hasher.js";
 import { TokenService } from "./crypto/token-service.js";
 import { prisma } from "./db/prisma.js";
+import { RescanJob } from "./jobs/rescan-job.js";
 import { logger } from "./logger/logger.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found-handler.js";
@@ -36,6 +37,8 @@ import { createFindingRouter } from "./modules/findings/finding-routes.js";
 import { FindingService } from "./modules/findings/finding-service.js";
 import { createHealthRouter } from "./modules/health/health-routes.js";
 import { HealthService } from "./modules/health/health-service.js";
+import { JobController } from "./modules/jobs/job-controller.js";
+import { createJobRouter } from "./modules/jobs/job-routes.js";
 import { NotificationController } from "./modules/notifications/notification-controller.js";
 import { createNotificationRouter } from "./modules/notifications/notification-routes.js";
 import { NotificationInboxService } from "./modules/notifications/notification-service.js";
@@ -127,6 +130,7 @@ export function createApp(overrides: AppOverrides = {}) {
     auditService,
     emailNotificationService,
   });
+  const rescanJob = new RescanJob(repositories.projects, scanService, env.rescanIntervalHours);
 
   app.use(helmet());
   app.use(cors({ origin: env.corsOrigin }));
@@ -134,6 +138,7 @@ export function createApp(overrides: AppOverrides = {}) {
   app.use(pinoHttp({ logger }));
 
   app.use(API_PATHS.HEALTH, createHealthRouter(new HealthService(prisma)));
+  app.use(API_PATHS.JOBS, createJobRouter(new JobController(rescanJob, env.cronSecret)));
   app.use(
     API_PATHS.AUTH,
     createAuthRouter({
@@ -198,5 +203,5 @@ export function createApp(overrides: AppOverrides = {}) {
   app.use(notFoundHandler);
   app.use(errorHandler);
 
-  return { app };
+  return { app, scanService, projects: repositories.projects, rescanJob };
 }
