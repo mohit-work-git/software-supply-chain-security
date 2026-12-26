@@ -10,6 +10,7 @@ import { ForbiddenError, NotFoundError } from "../../errors/app-error.js";
 import type { AppRepositories } from "../../repositories/create-prisma-repositories.js";
 import type { DependencyRepository } from "../../repositories/dependency-repository.js";
 import type { ProjectRepository } from "../../repositories/project-repository.js";
+import type { AlertService } from "../alerts/alert-service.js";
 import type { AuditService } from "../audit/audit-service.js";
 import type { VulnerabilityScanService } from "../scans/scan-service.js";
 import { ALERT_TITLES } from "./dependency-constants.js";
@@ -61,6 +62,7 @@ export type DependencyIngestionDependencies = {
   dependencies: DependencyRepository;
   versionResolution: VersionResolutionService;
   scanService: VulnerabilityScanService;
+  alertService: AlertService;
   auditService: AuditService;
 };
 
@@ -85,6 +87,7 @@ export class DependencyIngestionService {
 
   async applyManifest(input: ApplyManifestInput): Promise<ManifestImport> {
     const persisted = await this.persistManifest(input);
+    await this.notifyUnresolved(persisted.alerts);
     const scan = await this.deps.scanService.scanProject(input.projectId, input.actorId);
     return {
       imported: persisted.imported,
@@ -128,6 +131,12 @@ export class DependencyIngestionService {
       unresolved: stored.unresolved,
       alerts: stored.alerts,
     };
+  }
+
+  async notifyUnresolved(alerts: UnresolvedAlert[]) {
+    for (const alert of alerts) {
+      await this.deps.alertService.notifyUnresolved(alert);
+    }
   }
 
   async listCurrent(projectId: string) {

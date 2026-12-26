@@ -9,6 +9,7 @@ import type { UserRepository } from "../../repositories/user-repository.js";
 import {
   importProjectSchema,
   listFindingsQuerySchema,
+  updateManifestSchema,
 } from "../dependencies/dependency-schemas.js";
 import type { ProjectController } from "./project-controller.js";
 import {
@@ -66,6 +67,13 @@ export function createProjectRouter(deps: ProjectRouteDependencies) {
     projectParams,
     validateBody(inviteContributorSchema),
     asyncHandler(controller.emailInviteKey),
+  );
+  router.put(
+    PROJECT_ROUTES.MANIFEST,
+    auth,
+    projectParams,
+    validateBody(updateManifestSchema),
+    asyncHandler(controller.updateManifest),
   );
   router.post(PROJECT_ROUTES.ARCHIVE, auth, projectParams, asyncHandler(controller.archive));
   router.get(PROJECT_ROUTES.DEPENDENCIES, auth, projectParams, asyncHandler(controller.listDependencies));

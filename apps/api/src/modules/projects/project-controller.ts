@@ -1,6 +1,8 @@
 import type { Request, Response } from "express";
 import { HTTP_STATUS } from "../../constants/index.js";
 import { readUserId } from "../../middleware/require-auth.js";
+import type { PackageChangeService } from "../approvals/package-change-service.js";
+import { PACKAGE_CHANGE_STATUS } from "../dependencies/dependency-constants.js";
 import type { DependencyIngestionService } from "../dependencies/ingestion-service.js";
 import type { FindingService } from "../findings/finding-service.js";
 import type { VulnerabilityScanService } from "../scans/scan-service.js";
@@ -10,6 +12,7 @@ import type { ProjectService } from "./project-service.js";
 export type ProjectControllerDependencies = {
   projectService: ProjectService;
   ingestionService: DependencyIngestionService;
+  packageChangeService: PackageChangeService;
   scanService: VulnerabilityScanService;
   findingService: FindingService;
   projectAccess: ProjectAccessService;
@@ -136,6 +139,20 @@ export class ProjectController {
   delete = async (request: Request, response: Response): Promise<void> => {
     await this.deps.projectService.delete(String(request.params.projectId), readUserId(request));
     response.status(HTTP_STATUS.NO_CONTENT).send();
+  };
+
+  updateManifest = async (request: Request, response: Response): Promise<void> => {
+    const result = await this.deps.packageChangeService.submit(
+      String(request.params.projectId),
+      readUserId(request),
+      {
+        packageJson: request.body.packageJson,
+        packageLock: request.body.packageLock,
+      },
+    );
+    const statusCode =
+      result.status === PACKAGE_CHANGE_STATUS.PENDING ? HTTP_STATUS.ACCEPTED : HTTP_STATUS.OK;
+    response.status(statusCode).json(result);
   };
 
   archive = async (request: Request, response: Response): Promise<void> => {

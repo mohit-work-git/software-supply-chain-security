@@ -9,9 +9,11 @@ import type { DependencyRepository } from "../../repositories/dependency-reposit
 import type { ProjectRepository } from "../../repositories/project-repository.js";
 import type { ResolvedDependencyRecord } from "../../repositories/records.js";
 import type { ScanRunRepository } from "../../repositories/scan-run-repository.js";
+import type { AlertService } from "../alerts/alert-service.js";
+import { ALERT_TITLES } from "../dependencies/dependency-constants.js";
 import type { AuditService } from "../audit/audit-service.js";
 import type { ProjectAccessService } from "../projects/project-access.js";
-import { ScanFindingSynchronizer } from "./scan-finding-synchronizer.js";
+import { ScanFindingSynchronizer, type PendingScanAlert } from "./scan-finding-synchronizer.js";
 
 export type ScanResult = {
   scanId: string;
@@ -27,6 +29,7 @@ export type VulnerabilityScanDependencies = {
   scanRuns: ScanRunRepository;
   vulnerabilitySource: IVulnerabilitySource;
   projectAccess: ProjectAccessService;
+  alertService: AlertService;
   auditService: AuditService;
 };
 
@@ -60,12 +63,14 @@ export class VulnerabilityScanService {
 
     const startedAt = new Date();
     const dependencies = await this.deps.dependencies.listResolvedCurrent(projectId);
+    const owner = projectLookup.record.owner;
 
     try {
       const persisted = await this.persistSuccessfulScan(projectId, actorId, dependencies, startedAt);
+      await this.notifyNewFindings(owner, persisted.alerts);
       return persisted.result;
     } catch (error) {
-      return this.recordFailedScan({ projectId, actorId, startedAt, error });
+      return this.recordFailedScan({ projectId, actorId, owner, startedAt, error });
     }
   }
 
@@ -87,6 +92,7 @@ export class VulnerabilityScanService {
         repositories.advisories,
         repositories.findings,
       );
+      const alerts: PendingScanAlert[] = [];
       let newFindings = 0;
 
       for (const [index, dependency] of dependencies.entries()) {
@@ -95,6 +101,7 @@ export class VulnerabilityScanService {
           queryResults[index] ?? [],
         );
         newFindings += synced.newFindings;
+        alerts.push(...synced.alerts);
       }
 
       const scan = await repositories.scanRuns.recordSuccess({
@@ -106,6 +113,7 @@ export class VulnerabilityScanService {
       await repositories.auditLogs.record(projectId, actorId, AuditAction.SCAN_COMPLETED);
 
       return {
+        alerts,
         result: {
           scanId: scan.id,
           status: ScanStatus.SUCCESS,
@@ -116,9 +124,24 @@ export class VulnerabilityScanService {
     });
   }
 
+  private async notifyNewFindings(
+    owner: { id: string; email: string },
+    alerts: PendingScanAlert[],
+  ) {
+    for (const alert of alerts) {
+      await this.deps.alertService.notifyNewAdvisory({
+        userId: owner.id,
+        email: owner.email,
+        findingId: alert.findingId,
+        title: alert.title,
+      });
+    }
+  }
+
   private async recordFailedScan(input: {
     projectId: string;
     actorId: string;
+    owner: { id: string; email: string };
     startedAt: Date;
     error: unknown;
   }): Promise<ScanResult> {
@@ -132,6 +155,11 @@ export class VulnerabilityScanService {
       error: message,
     });
     await this.deps.auditService.record(input.projectId, input.actorId, AuditAction.SCAN_FAILED);
+    await this.deps.alertService.notifyScanFailed({
+      userId: input.owner.id,
+      email: input.owner.email,
+      title: ALERT_TITLES.scanFailed,
+    });
 
     return {
       scanId: scan.id,

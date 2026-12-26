@@ -16,6 +16,12 @@ import { prisma } from "./db/prisma.js";
 import { logger } from "./logger/logger.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found-handler.js";
+import { AlertController } from "./modules/alerts/alert-controller.js";
+import { createAlertRouter } from "./modules/alerts/alert-routes.js";
+import { AlertService } from "./modules/alerts/alert-service.js";
+import { ApprovalController } from "./modules/approvals/approval-controller.js";
+import { createApprovalRouter } from "./modules/approvals/approval-routes.js";
+import { PackageChangeService } from "./modules/approvals/package-change-service.js";
 import { AuditService } from "./modules/audit/audit-service.js";
 import { AccountService } from "./modules/auth/account-service.js";
 import { AuthController } from "./modules/auth/auth-controller.js";
@@ -30,6 +36,9 @@ import { createFindingRouter } from "./modules/findings/finding-routes.js";
 import { FindingService } from "./modules/findings/finding-service.js";
 import { createHealthRouter } from "./modules/health/health-routes.js";
 import { HealthService } from "./modules/health/health-service.js";
+import { NotificationController } from "./modules/notifications/notification-controller.js";
+import { createNotificationRouter } from "./modules/notifications/notification-routes.js";
+import { NotificationInboxService } from "./modules/notifications/notification-service.js";
 import { ProjectAccessService } from "./modules/projects/project-access.js";
 import { ProjectController } from "./modules/projects/project-controller.js";
 import { createProjectRouter } from "./modules/projects/project-routes.js";
@@ -52,6 +61,7 @@ export function createApp(overrides: AppOverrides = {}) {
     overrides.emailNotificationService ?? new EmailNotificationService(env);
   const auditService = new AuditService(repositories.auditLogs);
   const projectAccess = new ProjectAccessService(repositories.projects);
+  const alertService = new AlertService(repositories.alerts, emailNotificationService);
   const vulnerabilitySource =
     overrides.vulnerabilitySource ?? new OsvVulnerabilitySource(env.osvBaseUrl);
   const scanService = new VulnerabilityScanService({
@@ -61,6 +71,7 @@ export function createApp(overrides: AppOverrides = {}) {
     scanRuns: repositories.scanRuns,
     vulnerabilitySource,
     projectAccess,
+    alertService,
     auditService,
   });
   const versionResolution = new VersionResolutionService(
@@ -72,8 +83,19 @@ export function createApp(overrides: AppOverrides = {}) {
     dependencies: repositories.dependencies,
     versionResolution,
     scanService,
+    alertService,
     auditService,
   });
+  const packageChangeService = new PackageChangeService({
+    prisma,
+    packageChanges: repositories.packageChanges,
+    projectAccess,
+    ingestionService,
+    scanService,
+    alertService,
+    auditService,
+  });
+  const notificationService = new NotificationInboxService(alertService, packageChangeService);
   const findingService = new FindingService(repositories.findings, projectAccess, auditService);
   const registrationService = new RegistrationService({
     prisma,
@@ -133,6 +155,7 @@ export function createApp(overrides: AppOverrides = {}) {
       projectController: new ProjectController({
         projectService,
         ingestionService,
+        packageChangeService,
         scanService,
         findingService,
         projectAccess,
@@ -145,6 +168,30 @@ export function createApp(overrides: AppOverrides = {}) {
       tokenService,
       users: repositories.users,
       controller: new FindingController(findingService),
+    }),
+  );
+  app.use(
+    API_PATHS.ALERTS,
+    createAlertRouter({
+      tokenService,
+      users: repositories.users,
+      controller: new AlertController(alertService),
+    }),
+  );
+  app.use(
+    API_PATHS.APPROVALS,
+    createApprovalRouter({
+      tokenService,
+      users: repositories.users,
+      controller: new ApprovalController(packageChangeService),
+    }),
+  );
+  app.use(
+    API_PATHS.NOTIFICATIONS,
+    createNotificationRouter({
+      tokenService,
+      users: repositories.users,
+      controller: new NotificationController(notificationService),
     }),
   );
 
