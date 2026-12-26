@@ -2,15 +2,28 @@
   "name": "software-supply-chain-security",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
+    "setup": "bash scripts/setup.sh",
     "dev": "turbo run dev",
+    "dev:api": "bash scripts/dev-api.sh",
     "build": "turbo run build",
-    "lint": "turbo run lint"
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "test:api": "bash scripts/test-api.sh",
+    "postinstall": "prisma generate --schema apps/api/prisma/schema.prisma"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "devDependencies": {
     "turbo": "^2.11.15"
   },
-  "packageManager": "npm@11.13.0"
+  "packageManager": "npm@11.13.0",
+  "overrides": {
+    "deepmerge-ts": "8.0.3",
+    "effect": "3.22.6"
+  }
 }
