@@ -2,12 +2,18 @@
   "name": "software-supply-chain-security",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "lint": "turbo run lint"
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "postinstall": "prisma generate --schema apps/api/prisma/schema.prisma"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "devDependencies": {
     "turbo": "^2.11.15"
