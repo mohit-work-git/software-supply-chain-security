@@ -136,10 +136,12 @@ export class ProjectService {
   async emailInviteKey(projectId: string, ownerId: string, email: string) {
     const access = await this.deps.projectAccess.requireWritableOwner(projectId, ownerId);
     const invite = await this.ensureInviteKey(projectId);
+    const expiresAt = invite.expiresAt.toISOString();
     await this.deps.emailNotificationService.send({
       toEmail: email,
       title: PROJECT_EMAIL.inviteTitle(access.name),
-      body: PROJECT_EMAIL.inviteBody(access.name, invite.inviteKey, invite.expiresAt.toISOString()),
+      body: PROJECT_EMAIL.inviteBody(access.name, invite.inviteKey, expiresAt),
+      html: PROJECT_EMAIL.inviteHtml(access.name, invite.inviteKey, expiresAt),
     });
     await this.deps.auditService.record(projectId, ownerId, AuditAction.CONTRIBUTOR_INVITED);
     return {

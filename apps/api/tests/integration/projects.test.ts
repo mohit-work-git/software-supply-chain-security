@@ -122,6 +122,11 @@ test("owner cannot invite themselves or demote the owner membership", async () =
       headers: jsonAuth(ownerToken),
       body: JSON.stringify({ email: contributorEmail }),
     });
+    const invite = (await inviteResponse.json()) as { inviteKey: string };
+    const inviteEmail = server.emails.messages.find(
+      (message) =>
+        message.toEmail === contributorEmail && message.title.startsWith("You're invited to join"),
+    );
     const members = (await (
       await fetch(`${server.baseUrl}/api/projects/${project.id}/contributors`, {
         headers: { authorization: `Bearer ${ownerToken}` },
@@ -131,6 +136,8 @@ test("owner cannot invite themselves or demote the owner membership", async () =
       headers: { authorization: `Bearer ${contributorToken}` },
     });
     assert.equal(inviteResponse.status, 200);
+    assert.ok(inviteEmail?.html);
+    assert.equal(inviteEmail.body.includes(invite.inviteKey), true);
     assert.equal(members.items.some((member) => member.email === contributorEmail), false);
     assert.equal(contributorGet.status, 404);
 

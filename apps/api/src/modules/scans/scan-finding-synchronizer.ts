@@ -2,12 +2,21 @@ import { FindingStatus } from "@sscs/shared";
 import type { AdvisoryRecord } from "../../adapters/osv/vulnerability-source.js";
 import type { AdvisoryRepository } from "../../repositories/advisory-repository.js";
 import type { FindingRepository } from "../../repositories/finding-repository.js";
-import type { ScanFindingRecord, StoredAdvisoryRecord } from "../../repositories/records.js";
+import type {
+  ScanFindingRecord,
+  StoredAdvisoryRecord,
+} from "../../repositories/records.js";
 import { ALERT_TITLES } from "../dependencies/dependency-constants.js";
 
 export type PendingScanAlert = {
   findingId: string;
   title: string;
+  dependencyId: string;
+  osvId: string;
+  summary: string;
+  severity: string | null;
+  fixedVersion: string | null;
+  isReturned: boolean;
 };
 
 export type SynchronizeResult = {
@@ -33,8 +42,13 @@ export class ScanFindingSynchronizer {
     private readonly findings: FindingRepository,
   ) {}
 
-  async synchronize(queries: DependencyAdvisories[]): Promise<SynchronizeResult> {
+  async synchronize(
+    queries: DependencyAdvisories[],
+  ): Promise<SynchronizeResult> {
     const seenAt = new Date();
+    const advisoriesByOsvId = new Map(
+      uniqueAdvisories(queries).map((advisory) => [advisory.osvId, advisory]),
+    );
     const storedByOsvId = await this.storeAdvisories(queries);
     const existing = await this.findings.listForDependencies(
       queries.map((query) => query.dependencyId),
@@ -58,14 +72,24 @@ export class ScanFindingSynchronizer {
     return {
       newFindings: created.length,
       alerts: [
-        ...created.map((finding) => ({
-          findingId: finding.id,
-          title: ALERT_TITLES.newAdvisory(requireOsvId(plan.creates, finding)),
-        })),
-        ...plan.reopen.map((finding) => ({
-          findingId: finding.findingId,
-          title: ALERT_TITLES.returnedAdvisory(finding.osvId),
-        })),
+        ...created.map((finding) =>
+          toPendingAlert({
+            findingId: finding.id,
+            dependencyId: finding.dependencyId,
+            osvId: requireOsvId(plan.creates, finding),
+            advisoriesByOsvId,
+            isReturned: false,
+          }),
+        ),
+        ...plan.reopen.map((finding) =>
+          toPendingAlert({
+            findingId: finding.findingId,
+            dependencyId: requireDependencyId(existing, finding.findingId),
+            osvId: finding.osvId,
+            advisoriesByOsvId,
+            isReturned: true,
+          }),
+        ),
       ],
     };
   }
@@ -97,9 +121,17 @@ function planFindingChanges(
   existing: ScanFindingRecord[],
 ): FindingPlan {
   const existingByKey = new Map(
-    existing.map((finding) => [findingKey(finding.dependencyId, finding.advisoryId), finding]),
+    existing.map((finding) => [
+      findingKey(finding.dependencyId, finding.advisoryId),
+      finding,
+    ]),
   );
-  const plan: FindingPlan = { creates: [], touchIds: [], reopen: [], resolveIds: [] };
+  const plan: FindingPlan = {
+    creates: [],
+    touchIds: [],
+    reopen: [],
+    resolveIds: [],
+  };
 
   for (const query of queries) {
     const seenAdvisoryIds = new Set<string>();
@@ -127,7 +159,9 @@ function recordSeenFinding(input: {
   osvId: string;
   existingByKey: Map<string, ScanFindingRecord>;
 }) {
-  const existing = input.existingByKey.get(findingKey(input.dependencyId, input.stored.id));
+  const existing = input.existingByKey.get(
+    findingKey(input.dependencyId, input.stored.id),
+  );
   if (!existing) {
     input.plan.creates.push({
       dependencyId: input.dependencyId,
@@ -177,13 +211,60 @@ function requireStoredAdvisory(
   return stored;
 }
 
+function toPendingAlert(input: {
+  findingId: string;
+  dependencyId: string;
+  osvId: string;
+  advisoriesByOsvId: Map<string, AdvisoryRecord>;
+  isReturned: boolean;
+}): PendingScanAlert {
+  const advisory = requireAdvisory(input.advisoriesByOsvId, input.osvId);
+  return {
+    findingId: input.findingId,
+    title: input.isReturned
+      ? ALERT_TITLES.returnedAdvisory(input.osvId)
+      : ALERT_TITLES.newAdvisory(input.osvId),
+    dependencyId: input.dependencyId,
+    osvId: input.osvId,
+    summary: advisory.summary,
+    severity: advisory.severity.found ? advisory.severity.record : null,
+    fixedVersion: advisory.fixedVersion.found
+      ? advisory.fixedVersion.record
+      : null,
+    isReturned: input.isReturned,
+  };
+}
+
+function requireAdvisory(
+  advisoriesByOsvId: Map<string, AdvisoryRecord>,
+  osvId: string,
+): AdvisoryRecord {
+  const advisory = advisoriesByOsvId.get(osvId);
+  if (!advisory) {
+    throw new Error(`Advisory ${osvId} was not returned by the scan`);
+  }
+  return advisory;
+}
+
+function requireDependencyId(
+  existing: ScanFindingRecord[],
+  findingId: string,
+): string {
+  const finding = existing.find((candidate) => candidate.id === findingId);
+  if (!finding) {
+    throw new Error("Reopened finding is missing its dependency");
+  }
+  return finding.dependencyId;
+}
+
 function requireOsvId(
   creates: FindingPlan["creates"],
   created: { dependencyId: string; advisoryId: string },
 ): string {
   const match = creates.find(
     (finding) =>
-      finding.dependencyId === created.dependencyId && finding.advisoryId === created.advisoryId,
+      finding.dependencyId === created.dependencyId &&
+      finding.advisoryId === created.advisoryId,
   );
   if (!match) {
     throw new Error("Created finding is missing its advisory");

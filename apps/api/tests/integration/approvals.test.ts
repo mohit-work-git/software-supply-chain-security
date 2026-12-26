@@ -45,6 +45,13 @@ test("approval required path waits for the owner and reject leaves packages unch
     assert.equal(pendingResponse.status, 202);
     assert.equal(pending.status, "PENDING");
 
+    const approvalEmail = server.emails.messages.find(
+      (message) =>
+        message.toEmail === ownerEmail && message.title.includes("requested a package.json change"),
+    );
+    assert.match(approvalEmail?.body ?? "", /Approval requested/);
+    assert.ok(approvalEmail?.html);
+
     const inbox = (await (
       await fetch(`${server.baseUrl}/api/notifications`, {
         headers: { authorization: `Bearer ${ownerToken}` },
@@ -52,11 +59,25 @@ test("approval required path waits for the owner and reject leaves packages unch
     ).json()) as { alerts: { items: unknown[] }; approvals: { items: Array<{ id: string }> } };
     assert.equal(inbox.approvals.items[0]?.id, pending.approval.id);
 
+    const contributorInbox = (await (
+      await fetch(`${server.baseUrl}/api/notifications`, {
+        headers: { authorization: `Bearer ${contributorToken}` },
+      })
+    ).json()) as { approvals: { items: Array<{ id: string }> } };
+    assert.equal(contributorInbox.approvals.items.length, 0);
+
     const rejectResponse = await fetch(
       `${server.baseUrl}/api/approvals/${pending.approval.id}/reject`,
       { method: "POST", headers: { authorization: `Bearer ${ownerToken}` } },
     );
     assert.equal(rejectResponse.status, 200);
+    const rejectionEmail = server.emails.messages.find(
+      (message) =>
+        message.toEmail === contributorEmail &&
+        message.title.includes("Package change rejected"),
+    );
+    assert.match(rejectionEmail?.body ?? "", /Your package change was rejected/);
+    assert.ok(rejectionEmail?.html);
 
     const dependencies = (await (
       await fetch(`${server.baseUrl}/api/projects/${project.id}/dependencies`, {
@@ -78,6 +99,13 @@ test("approval required path waits for the owner and reject leaves packages unch
       { method: "POST", headers: { authorization: `Bearer ${ownerToken}` } },
     );
     assert.equal(approveResponse.status, 200);
+    const approvalDecisionEmail = server.emails.messages.find(
+      (message) =>
+        message.toEmail === contributorEmail &&
+        message.title.includes("Package change approved"),
+    );
+    assert.match(approvalDecisionEmail?.body ?? "", /Your package change was approved/);
+    assert.ok(approvalDecisionEmail?.html);
     const applied = (await (
       await fetch(`${server.baseUrl}/api/projects/${project.id}/dependencies`, {
         headers: { authorization: `Bearer ${ownerToken}` },

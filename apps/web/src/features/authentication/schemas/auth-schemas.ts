@@ -7,6 +7,7 @@ export { AUTH_VALIDATION };
 const emailSchema = z
   .string()
   .trim()
+  .min(1, AUTH_VALIDATION.EMAIL_REQUIRED)
   .email(AUTH_VALIDATION.EMAIL_INVALID)
   .transform((value) => value.toLowerCase());
 

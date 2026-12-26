@@ -120,6 +120,7 @@ export class PackageChangeService {
       userId: request.requesterId,
       email: request.requester.email,
       title: ALERT_TITLES.packageChangeApproved(request.project.name),
+      emailKind: "approvalApproved",
     });
 
     return {
@@ -159,6 +160,7 @@ export class PackageChangeService {
       userId: request.requesterId,
       email: request.requester.email,
       title: ALERT_TITLES.packageChangeRejected(request.project.name),
+      emailKind: "approvalRejected",
     });
 
     return this.toApprovalDto(updated);
@@ -190,6 +192,7 @@ export class PackageChangeService {
       userId: input.ownerId,
       email: created.project.owner.email,
       title: ALERT_TITLES.packageChangeRequested(created.requester.email),
+      emailKind: "approvalRequest",
     });
 
     return {

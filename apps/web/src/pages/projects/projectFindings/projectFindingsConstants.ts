@@ -1,0 +1,15 @@
+export const PROJECT_FINDINGS_STRINGS = {
+  title: "Findings",
+  description: "Advisories attached to the current dependency set.",
+  emptyTitle: "No findings match these filters",
+  emptyDescription: "Run a scan or clear the filters to see stored advisories.",
+  anyStatus: "Any status",
+  anyScope: "Any scope",
+  ignore: "Ignore",
+  markFixed: "Mark fixed",
+  severity: "Severity",
+  unknownSeverity: "Unknown",
+  installed: "Installed",
+  explanation: "Explanation",
+  fixedIn: "Fixed in",
+} as const;

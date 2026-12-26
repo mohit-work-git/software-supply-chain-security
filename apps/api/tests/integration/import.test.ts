@@ -67,6 +67,15 @@ test("import stores lockfile versions and creates findings", async () => {
     assert.equal(findings.items.length, 1);
     assert.equal(findings.items[0]?.osvId, "GHSA-TEST-LODASH");
 
+    const vulnerabilityEmails = server.emails.messages.filter(
+      (message) =>
+        message.toEmail === email && message.title.includes("vulnerability found"),
+    );
+    assert.equal(vulnerabilityEmails.length, 1);
+    assert.match(vulnerabilityEmails[0]?.body ?? "", /GHSA-TEST-LODASH/);
+    assert.match(vulnerabilityEmails[0]?.body ?? "", /Prototype pollution/);
+    assert.ok(vulnerabilityEmails[0]?.html);
+
     const reimport = await fetch(`${server.baseUrl}/api/projects/import`, {
       method: "POST",
       headers: jsonAuth(token),

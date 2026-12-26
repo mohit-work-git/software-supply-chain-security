@@ -8,7 +8,7 @@ describe("readSafeReturnPath", () => {
   });
 
   it("rejects an external redirect", () => {
-    expect(readSafeReturnPath("https://evil.example")).toBe(APP_ROUTES.account);
-    expect(readSafeReturnPath("//evil.example")).toBe(APP_ROUTES.account);
+    expect(readSafeReturnPath("https://evil.example")).toBe(APP_ROUTES.projects);
+    expect(readSafeReturnPath("//evil.example")).toBe(APP_ROUTES.projects);
   });
 });
