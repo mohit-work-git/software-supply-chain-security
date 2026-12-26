@@ -191,10 +191,8 @@ export class PrismaProjectRepository implements ProjectRepository {
   }
 
   async upsertContributor(projectId: string, userId: string): Promise<void> {
-    await this.prisma.projectMember.upsert({
-      where: { projectId_userId: { projectId, userId } },
-      update: { role: MemberRole.CONTRIBUTOR },
-      create: { projectId, userId, role: MemberRole.CONTRIBUTOR },
+    await this.prisma.projectMember.create({
+      data: { projectId, userId, role: MemberRole.CONTRIBUTOR },
     });
   }
 

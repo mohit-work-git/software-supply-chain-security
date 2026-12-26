@@ -68,6 +68,15 @@ export class ProjectService {
     }
 
     const contributor = contributorLookup.record;
+    if (contributor.id === ownerId) {
+      throw new ForbiddenError(ERROR_MESSAGES.OWNER_ALREADY_MEMBER);
+    }
+
+    const existingMembership = await this.deps.projects.findMembership(projectId, contributor.id);
+    if (existingMembership.found) {
+      throw new ConflictError(ERROR_MESSAGES.CONTRIBUTOR_ALREADY_MEMBER);
+    }
+
     await this.deps.projects.upsertContributor(projectId, contributor.id);
     await this.deps.auditService.record(projectId, ownerId, AuditAction.CONTRIBUTOR_INVITED);
     return {
@@ -142,7 +151,7 @@ export class ProjectService {
 
     const project = projectLookup.record;
     if (project.archived) {
-      throw new ForbiddenError(ERROR_MESSAGES.ARCHIVED_PROJECT);
+      throw new NotFoundError(ERROR_MESSAGES.INVALID_INVITE_KEY);
     }
 
     const invite = await this.deps.projects.readInvite(project.id);
