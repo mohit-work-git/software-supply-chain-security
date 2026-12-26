@@ -2,6 +2,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { createApp, type AppOverrides } from "../../src/app.js";
 import { CapturingEmailNotificationService } from "./capturing-email-notification-service.js";
+import { FakePackageRegistry } from "./in-memory-registry-and-osv.js";
 
 export async function startTestServer(overrides: AppOverrides = {}): Promise<{
   baseUrl: string;
@@ -12,7 +13,10 @@ export async function startTestServer(overrides: AppOverrides = {}): Promise<{
     overrides.emailNotificationService instanceof CapturingEmailNotificationService
       ? overrides.emailNotificationService
       : new CapturingEmailNotificationService();
-  const { app } = createApp({ emailNotificationService: emails });
+  const { app } = createApp({
+    emailNotificationService: emails,
+    packageRegistry: overrides.packageRegistry ?? new FakePackageRegistry(),
+  });
   const server: Server = app.listen(0);
   const address = server.address() as AddressInfo;
 

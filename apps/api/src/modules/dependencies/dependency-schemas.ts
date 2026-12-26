@@ -1,0 +1,43 @@
+import { z } from "zod";
+import {
+  ContributorPackagePermission,
+  DependencyScope,
+  FindingStatus,
+} from "@sscs/shared";
+import { DEPENDENCY_VALIDATION } from "./dependency-constants.js";
+
+export const importProjectSchema = z.object({
+  name: z.string().trim().min(1, DEPENDENCY_VALIDATION.NAME_REQUIRED),
+  packageJson: z.record(z.string(), z.unknown()),
+  packageLock: z.record(z.string(), z.unknown()).optional(),
+  contributorPackagePermission: z
+    .enum([
+      ContributorPackagePermission.CANNOT_MODIFY,
+      ContributorPackagePermission.APPROVAL_REQUIRED,
+      ContributorPackagePermission.CAN_MODIFY,
+    ])
+    .optional(),
+});
+
+export const updateManifestSchema = z.object({
+  packageJson: z.record(z.string(), z.unknown()),
+  packageLock: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const listFindingsQuerySchema = z.object({
+  status: z
+    .enum([
+      FindingStatus.OPEN,
+      FindingStatus.IGNORED,
+      FindingStatus.FIXED,
+      FindingStatus.RESOLVED,
+    ])
+    .optional(),
+  scope: z.enum([DependencyScope.PROD, DependencyScope.DEV]).optional(),
+  package: z.string().trim().min(1).optional(),
+  packageName: z.string().trim().min(1).optional(),
+});
+
+export const updateFindingSchema = z.object({
+  status: z.enum([FindingStatus.IGNORED, FindingStatus.FIXED]),
+});

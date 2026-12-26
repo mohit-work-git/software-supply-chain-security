@@ -6,6 +6,7 @@ import { asyncHandler } from "../../http/async-handler.js";
 import { requireAuth } from "../../middleware/require-auth.js";
 import { validateBody, validateParams } from "../../middleware/validate.js";
 import type { UserRepository } from "../../repositories/user-repository.js";
+import { importProjectSchema } from "../dependencies/dependency-schemas.js";
 import type { ProjectController } from "./project-controller.js";
 import {
   createProjectSchema,
@@ -29,6 +30,7 @@ export function createProjectRouter(deps: ProjectRouteDependencies) {
 
   router.post(PROJECT_ROUTES.ROOT, auth, validateBody(createProjectSchema), asyncHandler(controller.create));
   router.get(PROJECT_ROUTES.ROOT, auth, asyncHandler(controller.list));
+  router.post(PROJECT_ROUTES.IMPORT, auth, validateBody(importProjectSchema), asyncHandler(controller.importManifest));
   router.post(PROJECT_ROUTES.JOIN, auth, validateBody(joinProjectSchema), asyncHandler(controller.joinWithInviteKey));
   router.get(PROJECT_ROUTES.BY_ID, auth, projectParams, asyncHandler(controller.get));
   router.delete(PROJECT_ROUTES.BY_ID, auth, projectParams, asyncHandler(controller.delete));
@@ -63,6 +65,7 @@ export function createProjectRouter(deps: ProjectRouteDependencies) {
     asyncHandler(controller.emailInviteKey),
   );
   router.post(PROJECT_ROUTES.ARCHIVE, auth, projectParams, asyncHandler(controller.archive));
+  router.get(PROJECT_ROUTES.DEPENDENCIES, auth, projectParams, asyncHandler(controller.listDependencies));
   router.get(PROJECT_ROUTES.AUDIT_LOGS, auth, projectParams, asyncHandler(controller.listAuditLogs));
 
   return router;

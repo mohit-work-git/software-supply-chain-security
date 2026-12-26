@@ -4,6 +4,8 @@ import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import { EmailNotificationService } from "./adapters/email/email-notification-service.js";
 import type { INotificationService } from "./adapters/email/notification-service.js";
+import { NpmRegistryClient } from "./adapters/npm-registry/npm-registry-client.js";
+import type { IPackageRegistry } from "./adapters/npm-registry/package-registry.js";
 import { env } from "./config/env.js";
 import { API_PATHS, JSON_BODY_LIMIT } from "./constants/index.js";
 import { PasswordHasher } from "./crypto/password-hasher.js";
@@ -19,6 +21,8 @@ import { createAuthRouter } from "./modules/auth/auth-routes.js";
 import { LoginService } from "./modules/auth/login-service.js";
 import { PasswordResetService } from "./modules/auth/password-reset-service.js";
 import { RegistrationService } from "./modules/auth/registration-service.js";
+import { DependencyIngestionService } from "./modules/dependencies/ingestion-service.js";
+import { VersionResolutionService } from "./modules/dependencies/version-resolution-service.js";
 import { createHealthRouter } from "./modules/health/health-routes.js";
 import { HealthService } from "./modules/health/health-service.js";
 import { ProjectAccessService } from "./modules/projects/project-access.js";
@@ -29,6 +33,7 @@ import { createPrismaRepositories } from "./repositories/create-prisma-repositor
 
 export type AppOverrides = {
   emailNotificationService?: INotificationService;
+  packageRegistry?: IPackageRegistry;
 };
 
 export function createApp(overrides: AppOverrides = {}) {
@@ -40,6 +45,16 @@ export function createApp(overrides: AppOverrides = {}) {
     overrides.emailNotificationService ?? new EmailNotificationService(env);
   const auditService = new AuditService(repositories.auditLogs);
   const projectAccess = new ProjectAccessService(repositories.projects);
+  const versionResolution = new VersionResolutionService(
+    overrides.packageRegistry ?? new NpmRegistryClient(env.npmRegistryUrl),
+  );
+  const ingestionService = new DependencyIngestionService({
+    prisma,
+    projects: repositories.projects,
+    dependencies: repositories.dependencies,
+    versionResolution,
+    auditService,
+  });
   const registrationService = new RegistrationService({
     prisma,
     users: repositories.users,
@@ -95,7 +110,11 @@ export function createApp(overrides: AppOverrides = {}) {
     createProjectRouter({
       tokenService,
       users: repositories.users,
-      projectController: new ProjectController({ projectService }),
+      projectController: new ProjectController({
+        projectService,
+        ingestionService,
+        projectAccess,
+      }),
     }),
   );
 

@@ -1,10 +1,14 @@
 import type { Request, Response } from "express";
 import { HTTP_STATUS } from "../../constants/index.js";
 import { readUserId } from "../../middleware/require-auth.js";
+import type { DependencyIngestionService } from "../dependencies/ingestion-service.js";
+import type { ProjectAccessService } from "./project-access.js";
 import type { ProjectService } from "./project-service.js";
 
 export type ProjectControllerDependencies = {
   projectService: ProjectService;
+  ingestionService: DependencyIngestionService;
+  projectAccess: ProjectAccessService;
 };
 
 export class ProjectController {
@@ -20,6 +24,16 @@ export class ProjectController {
 
   list = async (request: Request, response: Response): Promise<void> => {
     response.json(await this.deps.projectService.listForUser(readUserId(request)));
+  };
+
+  importManifest = async (request: Request, response: Response): Promise<void> => {
+    const result = await this.deps.ingestionService.importManifest(readUserId(request), {
+      name: request.body.name,
+      packageJson: request.body.packageJson,
+      packageLock: request.body.packageLock,
+      contributorPackagePermission: request.body.contributorPackagePermission,
+    });
+    response.status(HTTP_STATUS.CREATED).json(result);
   };
 
   get = async (request: Request, response: Response): Promise<void> => {
@@ -118,5 +132,11 @@ export class ProjectController {
       readUserId(request),
     );
     response.json(project);
+  };
+
+  listDependencies = async (request: Request, response: Response): Promise<void> => {
+    const projectId = String(request.params.projectId);
+    await this.deps.projectAccess.requireMember(projectId, readUserId(request));
+    response.json(await this.deps.ingestionService.listCurrent(projectId));
   };
 }
