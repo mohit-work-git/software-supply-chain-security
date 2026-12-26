@@ -18,7 +18,11 @@ export class VersionResolutionService {
     packageLock?: Record<string, unknown>,
   ): Promise<ResolvedDependency> {
     const lockfileVersion = readLockfileVersion(packageLock, packageName);
-    if (lockfileVersion.found) {
+    if (
+      lockfileVersion.found &&
+      semver.valid(lockfileVersion.record) &&
+      semver.satisfies(lockfileVersion.record, declaredRange, { includePrerelease: false })
+    ) {
       return {
         resolvedVersion: lockfileVersion.record,
         source: DependencySource.LOCKFILE,

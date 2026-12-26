@@ -83,12 +83,6 @@ export type FindingDetails = {
   };
 };
 
-export type FindingWithProject = FindingDetails & {
-  dependency: FindingDetails["dependency"] & {
-    project: { name: string };
-  };
-};
-
 export type OpenFindingRecord = {
   id: string;
   osvId: string;

@@ -1,6 +1,6 @@
 import { AuditAction, DependencyScope, FindingStatus, MemberRole } from "@sscs/shared";
 import { ERROR_MESSAGES } from "../../constants/index.js";
-import { ForbiddenError, NotFoundError } from "../../errors/app-error.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../../errors/app-error.js";
 import type { FindingRepository } from "../../repositories/finding-repository.js";
 import type { FindingDetails, FindingListFilters } from "../../repositories/records.js";
 import type { AuditService } from "../audit/audit-service.js";
@@ -28,6 +28,9 @@ export class FindingService {
 
     if (access.role !== MemberRole.OWNER) {
       throw new ForbiddenError(ERROR_MESSAGES.FINDING_OWNER_ONLY);
+    }
+    if (finding.status === FindingStatus.RESOLVED) {
+      throw new ConflictError(ERROR_MESSAGES.FINDING_STATUS_LOCKED);
     }
 
     const updated = await this.findings.updateStatus(findingId, status);

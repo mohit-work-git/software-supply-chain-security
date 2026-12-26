@@ -1,11 +1,10 @@
 import { FindingStatus } from "@sscs/shared";
 import type { DatabaseClient } from "../db/prisma.js";
 import { toFindingDetails } from "./finding-mapper.js";
-import { lookupFromNullable, missing, type Lookup } from "./lookup.js";
+import { lookupFromNullable, type Lookup } from "./lookup.js";
 import type {
   FindingDetails,
   FindingListFilters,
-  FindingWithProject,
   OpenFindingRecord,
 } from "./records.js";
 
@@ -20,7 +19,6 @@ export interface FindingRepository {
   markResolved(findingId: string): Promise<void>;
   listCurrentForProject(projectId: string, filters: FindingListFilters): Promise<FindingDetails[]>;
   findById(findingId: string): Promise<Lookup<FindingDetails>>;
-  findByIdWithProject(findingId: string): Promise<Lookup<FindingWithProject>>;
   updateStatus(findingId: string, status: FindingDetails["status"]): Promise<FindingDetails>;
 }
 
@@ -94,23 +92,6 @@ export class PrismaFindingRepository implements FindingRepository {
       include: { dependency: true, advisory: true },
     });
     return lookupFromNullable(finding ? toFindingDetails(finding) : null);
-  }
-
-  async findByIdWithProject(findingId: string): Promise<Lookup<FindingWithProject>> {
-    const finding = await this.prisma.finding.findUnique({
-      where: { id: findingId },
-      include: { dependency: { include: { project: true } }, advisory: true },
-    });
-    if (!finding) {
-      return missing;
-    }
-    return lookupFromNullable({
-      ...toFindingDetails(finding),
-      dependency: {
-        ...toFindingDetails(finding).dependency,
-        project: { name: finding.dependency.project.name },
-      },
-    });
   }
 
   async updateStatus(findingId: string, status: FindingDetails["status"]) {

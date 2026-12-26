@@ -17,6 +17,16 @@ test("lockfile version wins and registry is not used", async () => {
   assert.equal(resolved.resolutionStatus, "RESOLVED");
 });
 
+test("lockfile version outside the declared range falls back to the registry", async () => {
+  const registry = { listVersions: async () => ["4.17.20", "4.17.21"] };
+  const service = new VersionResolutionService(registry);
+  const resolved = await service.resolve("lodash", "^4.17.21", {
+    packages: { "node_modules/lodash": { version: "4.17.20" } },
+  });
+  assert.equal(resolved.resolvedVersion, "4.17.21");
+  assert.equal(resolved.source, "REGISTRY");
+});
+
 test("registry resolution picks the highest satisfying version", async () => {
   const registry = { listVersions: async () => ["4.17.15", "4.17.20", "4.17.21", "5.0.0"] };
   const service = new VersionResolutionService(registry);
