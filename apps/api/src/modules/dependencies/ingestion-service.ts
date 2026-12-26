@@ -11,6 +11,7 @@ import type { AppRepositories } from "../../repositories/create-prisma-repositor
 import type { DependencyRepository } from "../../repositories/dependency-repository.js";
 import type { ProjectRepository } from "../../repositories/project-repository.js";
 import type { AuditService } from "../audit/audit-service.js";
+import type { VulnerabilityScanService } from "../scans/scan-service.js";
 import { ALERT_TITLES } from "./dependency-constants.js";
 import { parseManifest, type ParsedDependency } from "./manifest-parser.js";
 import type { VersionResolutionService } from "./version-resolution-service.js";
@@ -19,6 +20,7 @@ export type ManifestImport = {
   imported: number;
   resolved: number;
   unresolved: number;
+  scanId: string;
 };
 
 export type PersistManifestResult = {
@@ -58,6 +60,7 @@ export type DependencyIngestionDependencies = {
   projects: ProjectRepository;
   dependencies: DependencyRepository;
   versionResolution: VersionResolutionService;
+  scanService: VulnerabilityScanService;
   auditService: AuditService;
 };
 
@@ -82,10 +85,12 @@ export class DependencyIngestionService {
 
   async applyManifest(input: ApplyManifestInput): Promise<ManifestImport> {
     const persisted = await this.persistManifest(input);
+    const scan = await this.deps.scanService.scanProject(input.projectId, input.actorId);
     return {
       imported: persisted.imported,
       resolved: persisted.resolved,
       unresolved: persisted.unresolved,
+      scanId: scan.scanId,
     };
   }
 

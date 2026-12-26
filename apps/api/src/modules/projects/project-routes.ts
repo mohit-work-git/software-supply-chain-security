@@ -4,9 +4,12 @@ import type { TokenService } from "../../crypto/token-service.js";
 import { projectIdParamsSchema, projectUserParamsSchema } from "../../http/id-schemas.js";
 import { asyncHandler } from "../../http/async-handler.js";
 import { requireAuth } from "../../middleware/require-auth.js";
-import { validateBody, validateParams } from "../../middleware/validate.js";
+import { validateBody, validateParams, validateQuery } from "../../middleware/validate.js";
 import type { UserRepository } from "../../repositories/user-repository.js";
-import { importProjectSchema } from "../dependencies/dependency-schemas.js";
+import {
+  importProjectSchema,
+  listFindingsQuerySchema,
+} from "../dependencies/dependency-schemas.js";
 import type { ProjectController } from "./project-controller.js";
 import {
   createProjectSchema,
@@ -66,7 +69,16 @@ export function createProjectRouter(deps: ProjectRouteDependencies) {
   );
   router.post(PROJECT_ROUTES.ARCHIVE, auth, projectParams, asyncHandler(controller.archive));
   router.get(PROJECT_ROUTES.DEPENDENCIES, auth, projectParams, asyncHandler(controller.listDependencies));
+  router.post(PROJECT_ROUTES.SCANS, auth, projectParams, asyncHandler(controller.scan));
+  router.get(PROJECT_ROUTES.SCANS, auth, projectParams, asyncHandler(controller.listScans));
   router.get(PROJECT_ROUTES.AUDIT_LOGS, auth, projectParams, asyncHandler(controller.listAuditLogs));
+  router.get(
+    PROJECT_ROUTES.FINDINGS,
+    auth,
+    projectParams,
+    validateQuery(listFindingsQuerySchema),
+    asyncHandler(controller.listFindings),
+  );
 
   return router;
 }

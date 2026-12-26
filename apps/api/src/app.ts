@@ -6,6 +6,8 @@ import { EmailNotificationService } from "./adapters/email/email-notification-se
 import type { INotificationService } from "./adapters/email/notification-service.js";
 import { NpmRegistryClient } from "./adapters/npm-registry/npm-registry-client.js";
 import type { IPackageRegistry } from "./adapters/npm-registry/package-registry.js";
+import { OsvVulnerabilitySource } from "./adapters/osv/osv-vulnerability-source.js";
+import type { IVulnerabilitySource } from "./adapters/osv/vulnerability-source.js";
 import { env } from "./config/env.js";
 import { API_PATHS, JSON_BODY_LIMIT } from "./constants/index.js";
 import { PasswordHasher } from "./crypto/password-hasher.js";
@@ -23,16 +25,21 @@ import { PasswordResetService } from "./modules/auth/password-reset-service.js";
 import { RegistrationService } from "./modules/auth/registration-service.js";
 import { DependencyIngestionService } from "./modules/dependencies/ingestion-service.js";
 import { VersionResolutionService } from "./modules/dependencies/version-resolution-service.js";
+import { FindingController } from "./modules/findings/finding-controller.js";
+import { createFindingRouter } from "./modules/findings/finding-routes.js";
+import { FindingService } from "./modules/findings/finding-service.js";
 import { createHealthRouter } from "./modules/health/health-routes.js";
 import { HealthService } from "./modules/health/health-service.js";
 import { ProjectAccessService } from "./modules/projects/project-access.js";
 import { ProjectController } from "./modules/projects/project-controller.js";
 import { createProjectRouter } from "./modules/projects/project-routes.js";
 import { ProjectService } from "./modules/projects/project-service.js";
+import { VulnerabilityScanService } from "./modules/scans/scan-service.js";
 import { createPrismaRepositories } from "./repositories/create-prisma-repositories.js";
 
 export type AppOverrides = {
   emailNotificationService?: INotificationService;
+  vulnerabilitySource?: IVulnerabilitySource;
   packageRegistry?: IPackageRegistry;
 };
 
@@ -45,6 +52,17 @@ export function createApp(overrides: AppOverrides = {}) {
     overrides.emailNotificationService ?? new EmailNotificationService(env);
   const auditService = new AuditService(repositories.auditLogs);
   const projectAccess = new ProjectAccessService(repositories.projects);
+  const vulnerabilitySource =
+    overrides.vulnerabilitySource ?? new OsvVulnerabilitySource(env.osvBaseUrl);
+  const scanService = new VulnerabilityScanService({
+    prisma,
+    projects: repositories.projects,
+    dependencies: repositories.dependencies,
+    scanRuns: repositories.scanRuns,
+    vulnerabilitySource,
+    projectAccess,
+    auditService,
+  });
   const versionResolution = new VersionResolutionService(
     overrides.packageRegistry ?? new NpmRegistryClient(env.npmRegistryUrl),
   );
@@ -53,8 +71,10 @@ export function createApp(overrides: AppOverrides = {}) {
     projects: repositories.projects,
     dependencies: repositories.dependencies,
     versionResolution,
+    scanService,
     auditService,
   });
+  const findingService = new FindingService(repositories.findings, projectAccess, auditService);
   const registrationService = new RegistrationService({
     prisma,
     users: repositories.users,
@@ -113,8 +133,18 @@ export function createApp(overrides: AppOverrides = {}) {
       projectController: new ProjectController({
         projectService,
         ingestionService,
+        scanService,
+        findingService,
         projectAccess,
       }),
+    }),
+  );
+  app.use(
+    API_PATHS.FINDINGS,
+    createFindingRouter({
+      tokenService,
+      users: repositories.users,
+      controller: new FindingController(findingService),
     }),
   );
 
