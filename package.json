@@ -6,10 +6,13 @@
     "packages/*"
   ],
   "scripts": {
+    "setup": "bash scripts/setup.sh",
     "dev": "turbo run dev",
+    "dev:api": "bash scripts/dev-api.sh",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "test": "turbo run test",
+    "test:api": "bash scripts/test-api.sh",
     "postinstall": "prisma generate --schema apps/api/prisma/schema.prisma"
   },
   "engines": {

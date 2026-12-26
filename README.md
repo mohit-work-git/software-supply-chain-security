@@ -1,30 +1,115 @@
 # Software Supply Chain Security
 
-Web MVP that imports a project’s npm dependencies from `package.json`, resolves exact versions, checks them against OSV for known vulnerabilities, stores results in PostgreSQL, and raises in-app alerts when a new advisory matches a version you already use.
+API that imports a project’s npm dependencies from `package.json`, resolves exact versions, checks them against OSV for known vulnerabilities, stores results in PostgreSQL, and raises in-app alerts when a new advisory matches a stored version.
 
 ## Stack
 
 - Turborepo + npm workspaces
-- `apps/api` — Node.js, TypeScript, Express
-- `apps/web` — React, TypeScript, Vite
+- `apps/api` — Node.js 22, TypeScript, Express, Prisma, PostgreSQL
+- `apps/web` — React stub from the initial setup
+- `packages/shared` — DTOs and enums used by the API
+
+## Prerequisites
+
+- Node.js 22+
+- PostgreSQL 16, either local or via Docker
 
 ## Setup
 
 ```bash
+./scripts/setup.sh
+```
+
+That copies `apps/api/.env.example` to `apps/api/.env` when needed, starts Postgres with Docker Compose when Docker is available, installs dependencies, builds the shared package, and applies Prisma migrations.
+
+You can also run the same steps by hand:
+
+```bash
+docker compose up -d
 npm install
 cp apps/api/.env.example apps/api/.env
-npm run dev
+npm run build --workspace=@sscs/shared
+npm run prisma:migrate --workspace=@sscs/api
 ```
 
-| App | URL |
-|-----|-----|
-| Web | http://localhost:5173 |
+Edit `apps/api/.env` and set `JWT_SECRET` to a long random value. Set `DATABASE_URL` if Postgres is not using the example credentials.
+
+## Run the API
+
+```bash
+./scripts/dev-api.sh
+```
+
+| Service | URL |
+|---------|-----|
 | API health | http://localhost:3001/api/health |
 
-## Workspace layout
+Auth emails a 6-digit OTP for registration, login, and password reset. When SMTP is unset, the API logs the message so local OTP flows still work.
 
-```text
-apps/
-  api/   Express API
-  web/   React UI
+## Tests and lint
+
+```bash
+./scripts/test-api.sh
+npm run lint --workspace=@sscs/api
 ```
+
+`./scripts/test-api.sh` uses `TEST_DATABASE_URL` when set, otherwise local Postgres at `postgresql://postgres:postgres@localhost:5432/sscs`.
+
+## Environment
+
+| Variable | Purpose |
+|----------|---------|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `JWT_SECRET` | Signing key for access tokens |
+| `CORS_ORIGIN` | Allowed browser origin |
+| `CRON_SECRET` | Bearer secret for `GET /api/jobs/rescan` |
+| `OSV_BASE_URL` | OSV API base URL |
+| `NPM_REGISTRY_URL` | npm registry base URL |
+| `SMTP_*` | Optional mail delivery |
+| `DEFAULT_RESCAN_INTERVAL_HOURS` | Local scheduled rescan interval |
+
+## Backend routes
+
+| Method | Path |
+|--------|------|
+| GET | `/api/health` |
+| POST | `/api/auth/register` |
+| POST | `/api/auth/register/otp` |
+| POST | `/api/auth/register/otp/resend` |
+| POST | `/api/auth/login` |
+| POST | `/api/auth/login/otp` |
+| POST | `/api/auth/login/otp/resend` |
+| POST | `/api/auth/password/forgot` |
+| POST | `/api/auth/password/reset` |
+| POST | `/api/auth/logout` |
+| GET | `/api/auth/me` |
+| DELETE | `/api/auth/me` |
+| POST | `/api/projects` |
+| GET | `/api/projects` |
+| POST | `/api/projects/import` |
+| POST | `/api/projects/join` |
+| GET | `/api/projects/:projectId` |
+| PATCH | `/api/projects/:projectId` |
+| DELETE | `/api/projects/:projectId` |
+| POST | `/api/projects/:projectId/archive` |
+| GET | `/api/projects/:projectId/contributors` |
+| POST | `/api/projects/:projectId/contributors` |
+| DELETE | `/api/projects/:projectId/contributors/:userId` |
+| GET | `/api/projects/:projectId/invite-key` |
+| POST | `/api/projects/:projectId/invite-key/rotate` |
+| POST | `/api/projects/:projectId/invites` |
+| PUT | `/api/projects/:projectId/manifest` |
+| GET | `/api/projects/:projectId/dependencies` |
+| POST | `/api/projects/:projectId/scans` |
+| GET | `/api/projects/:projectId/scans` |
+| GET | `/api/projects/:projectId/findings` |
+| GET | `/api/projects/:projectId/audit-logs` |
+| PATCH | `/api/findings/:findingId` |
+| GET | `/api/notifications` |
+| POST | `/api/approvals/:approvalId/approve` |
+| POST | `/api/approvals/:approvalId/reject` |
+| GET | `/api/alerts` |
+| POST | `/api/alerts/:alertId/read` |
+| GET | `/api/jobs/rescan` |
+
+The OpenAPI contract lives in [`apps/api/src/openapi/openapi.yaml`](apps/api/src/openapi/openapi.yaml).
