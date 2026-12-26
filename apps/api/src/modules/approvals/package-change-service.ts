@@ -75,22 +75,24 @@ export class PackageChangeService {
     const request = await this.requirePendingOwnedRequest(approvalId, ownerId);
     await this.deps.projectAccess.requireWritableOwner(request.projectId, ownerId);
 
+    const prepared = await this.deps.ingestionService.prepareManifest({
+      projectId: request.projectId,
+      actorId: ownerId,
+      packageJson: request.packageJson,
+      packageLock: request.packageLock ?? undefined,
+    });
     const persisted = await withTransaction(this.deps.prisma, async (repositories) => {
-      const stored = await this.deps.ingestionService.persistManifest(
-        {
-          projectId: request.projectId,
-          actorId: ownerId,
-          packageJson: request.packageJson,
-          packageLock: request.packageLock ?? undefined,
-        },
-        repositories,
-      );
-      await repositories.packageChanges.decide({
+      const decided = await repositories.packageChanges.decide({
         approvalId: request.id,
         ownerId,
         status: ApprovalStatus.APPROVED,
         decidedAt: new Date(),
       });
+      if (!decided.found) {
+        throw new ConflictError(ERROR_MESSAGES.APPROVAL_ALREADY_DECIDED);
+      }
+
+      const stored = await this.deps.ingestionService.storePreparedManifest(prepared, repositories);
       await repositories.auditLogs.record(
         request.projectId,
         ownerId,
@@ -134,12 +136,15 @@ export class PackageChangeService {
         status: ApprovalStatus.REJECTED,
         decidedAt: new Date(),
       });
+      if (!decided.found) {
+        throw new ConflictError(ERROR_MESSAGES.APPROVAL_ALREADY_DECIDED);
+      }
       await repositories.auditLogs.record(
         request.projectId,
         ownerId,
         AuditAction.PACKAGE_CHANGE_REJECTED,
       );
-      return decided;
+      return decided.record;
     });
 
     await this.deps.alertService.notifyUser({

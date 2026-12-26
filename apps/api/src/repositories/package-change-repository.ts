@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { ApprovalStatus } from "@sscs/shared";
 import { ERROR_MESSAGES } from "../constants/index.js";
 import type { DatabaseClient } from "../db/prisma.js";
-import { lookupFromNullable, type Lookup } from "./lookup.js";
+import { lookupFromNullable, missing, type Lookup } from "./lookup.js";
 import type { CreatedPackageChangeRecord, PackageChangeRecord } from "./records.js";
 
 export interface PackageChangeRepository {
@@ -19,7 +19,7 @@ export interface PackageChangeRepository {
     ownerId: string;
     status: typeof ApprovalStatus.APPROVED | typeof ApprovalStatus.REJECTED;
     decidedAt: Date;
-  }): Promise<PackageChangeRecord>;
+  }): Promise<Lookup<PackageChangeRecord>>;
 }
 
 export class PrismaPackageChangeRepository implements PackageChangeRepository {
@@ -76,17 +76,20 @@ export class PrismaPackageChangeRepository implements PackageChangeRepository {
     ownerId: string;
     status: typeof ApprovalStatus.APPROVED | typeof ApprovalStatus.REJECTED;
     decidedAt: Date;
-  }): Promise<PackageChangeRecord> {
-    const updated = await this.prisma.packageChangeRequest.update({
-      where: { id: input.approvalId },
+  }): Promise<Lookup<PackageChangeRecord>> {
+    const updated = await this.prisma.packageChangeRequest.updateMany({
+      where: { id: input.approvalId, status: ApprovalStatus.PENDING },
       data: {
         status: input.status,
         decidedById: input.ownerId,
         decidedAt: input.decidedAt,
       },
-      include: { project: true, requester: true },
     });
-    return toPackageChangeRecord(updated);
+    if (updated.count !== 1) {
+      return missing;
+    }
+
+    return this.findById(input.approvalId);
   }
 }
 

@@ -50,6 +50,17 @@ type ProjectOwner = {
   email: string;
 };
 
+export type PreparedManifest = {
+  projectId: string;
+  actorId: string;
+  owner: ProjectOwner;
+  parsed: ParsedDependency[];
+  resolvedDependencies: Array<{
+    dependency: ParsedDependency;
+    resolution: Awaited<ReturnType<VersionResolutionService["resolve"]>>;
+  }>;
+};
+
 export type UnresolvedAlert = {
   userId: string;
   email: string;
@@ -97,12 +108,13 @@ export class DependencyIngestionService {
     };
   }
 
-  async persistManifest(
-    input: ApplyManifestInput,
-    repositories?: Pick<AppRepositories, "projects" | "dependencies" | "auditLogs">,
-  ): Promise<PersistManifestResult> {
-    const projects = repositories?.projects ?? this.deps.projects;
-    const projectLookup = await projects.findByIdWithOwner(input.projectId);
+  async persistManifest(input: ApplyManifestInput): Promise<PersistManifestResult> {
+    const prepared = await this.prepareManifest(input);
+    return this.storePreparedManifest(prepared);
+  }
+
+  async prepareManifest(input: ApplyManifestInput): Promise<PreparedManifest> {
+    const projectLookup = await this.deps.projects.findByIdWithOwner(input.projectId);
     if (!projectLookup.found) {
       throw new NotFoundError(ERROR_MESSAGES.PROJECT_NOT_FOUND);
     }
@@ -111,13 +123,25 @@ export class DependencyIngestionService {
     }
 
     const parsed = parseManifest(input.packageJson);
-    const resolvedDependencies = await this.resolveAll(parsed, input.packageLock);
+    return {
+      projectId: projectLookup.record.id,
+      actorId: input.actorId,
+      owner: projectLookup.record.owner,
+      parsed,
+      resolvedDependencies: await this.resolveAll(parsed, input.packageLock),
+    };
+  }
+
+  async storePreparedManifest(
+    prepared: PreparedManifest,
+    repositories?: Pick<AppRepositories, "dependencies" | "auditLogs">,
+  ): Promise<PersistManifestResult> {
     const persist = async (repos: Pick<AppRepositories, "dependencies" | "auditLogs">) =>
       this.storeResolvedDependencies({
-        projectId: projectLookup.record.id,
-        actorId: input.actorId,
-        owner: projectLookup.record.owner,
-        resolvedDependencies,
+        projectId: prepared.projectId,
+        actorId: prepared.actorId,
+        owner: prepared.owner,
+        resolvedDependencies: prepared.resolvedDependencies,
         repositories: repos,
       });
 
@@ -126,7 +150,7 @@ export class DependencyIngestionService {
       : await withTransaction(this.deps.prisma, persist);
 
     return {
-      imported: parsed.length,
+      imported: prepared.parsed.length,
       resolved: stored.resolved,
       unresolved: stored.unresolved,
       alerts: stored.alerts,

@@ -129,12 +129,16 @@ export class VulnerabilityScanService {
     alerts: PendingScanAlert[],
   ) {
     for (const alert of alerts) {
-      await this.deps.alertService.notifyNewAdvisory({
-        userId: owner.id,
-        email: owner.email,
-        findingId: alert.findingId,
-        title: alert.title,
-      });
+      try {
+        await this.deps.alertService.notifyNewAdvisory({
+          userId: owner.id,
+          email: owner.email,
+          findingId: alert.findingId,
+          title: alert.title,
+        });
+      } catch (error) {
+        logger.error({ err: error, findingId: alert.findingId }, LOG_MESSAGES.SCAN_NOTIFY_FAILED);
+      }
     }
   }
 

@@ -88,6 +88,12 @@ test("approval required path waits for the owner and reject leaves packages unch
       })
     ).json()) as Array<{ packageName: string }>;
     assert.equal(applied[0]?.packageName, "lodash");
+
+    const secondApprove = await fetch(
+      `${server.baseUrl}/api/approvals/${secondPending.approval.id}/approve`,
+      { method: "POST", headers: { authorization: `Bearer ${ownerToken}` } },
+    );
+    assert.equal(secondApprove.status, 409);
   } finally {
     await server.close();
   }
