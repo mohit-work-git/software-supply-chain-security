@@ -1,4 +1,5 @@
 import type { DatabaseClient } from "../db/prisma.js";
+import { PrismaAuditRepository } from "./audit-repository.js";
 import { PrismaLoginOtpRepository } from "./login-otp-repository.js";
 import { PrismaPendingRegistrationRepository } from "./pending-registration-repository.js";
 import { PrismaProjectRepository } from "./project-repository.js";
@@ -10,6 +11,7 @@ export function createPrismaRepositories(prisma: DatabaseClient) {
     loginOtps: new PrismaLoginOtpRepository(prisma),
     pendingRegistrations: new PrismaPendingRegistrationRepository(prisma),
     projects: new PrismaProjectRepository(prisma),
+    auditLogs: new PrismaAuditRepository(prisma),
   };
 }
 

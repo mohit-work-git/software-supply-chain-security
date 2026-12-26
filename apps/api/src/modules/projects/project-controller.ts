@@ -1,0 +1,122 @@
+import type { Request, Response } from "express";
+import { HTTP_STATUS } from "../../constants/index.js";
+import { readUserId } from "../../middleware/require-auth.js";
+import type { ProjectService } from "./project-service.js";
+
+export type ProjectControllerDependencies = {
+  projectService: ProjectService;
+};
+
+export class ProjectController {
+  constructor(private readonly deps: ProjectControllerDependencies) {}
+
+  create = async (request: Request, response: Response): Promise<void> => {
+    const project = await this.deps.projectService.create(readUserId(request), {
+      name: request.body.name,
+      contributorPackagePermission: request.body.contributorPackagePermission,
+    });
+    response.status(HTTP_STATUS.CREATED).json(project);
+  };
+
+  list = async (request: Request, response: Response): Promise<void> => {
+    response.json(await this.deps.projectService.listForUser(readUserId(request)));
+  };
+
+  get = async (request: Request, response: Response): Promise<void> => {
+    const project = await this.deps.projectService.getForUser(
+      String(request.params.projectId),
+      readUserId(request),
+    );
+    response.json(project);
+  };
+
+  rename = async (request: Request, response: Response): Promise<void> => {
+    const project = await this.deps.projectService.rename(
+      String(request.params.projectId),
+      readUserId(request),
+      request.body.name,
+    );
+    response.json(project);
+  };
+
+  listContributors = async (request: Request, response: Response): Promise<void> => {
+    const members = await this.deps.projectService.listContributors(
+      String(request.params.projectId),
+      readUserId(request),
+    );
+    response.json(members);
+  };
+
+  removeContributor = async (request: Request, response: Response): Promise<void> => {
+    await this.deps.projectService.removeContributor(
+      String(request.params.projectId),
+      readUserId(request),
+      String(request.params.userId),
+    );
+    response.status(HTTP_STATUS.NO_CONTENT).send();
+  };
+
+  inviteContributor = async (request: Request, response: Response): Promise<void> => {
+    const membership = await this.deps.projectService.inviteContributor(
+      String(request.params.projectId),
+      readUserId(request),
+      request.body.email,
+    );
+    response.status(HTTP_STATUS.CREATED).json(membership);
+  };
+
+  rotateInviteKey = async (request: Request, response: Response): Promise<void> => {
+    const invite = await this.deps.projectService.rotateInviteKeyForOwner(
+      String(request.params.projectId),
+      readUserId(request),
+    );
+    response.json(invite);
+  };
+
+  listAuditLogs = async (request: Request, response: Response): Promise<void> => {
+    response.json(
+      await this.deps.projectService.listAuditLogs(
+        String(request.params.projectId),
+        readUserId(request),
+      ),
+    );
+  };
+
+  getInviteKey = async (request: Request, response: Response): Promise<void> => {
+    const invite = await this.deps.projectService.getInviteKey(
+      String(request.params.projectId),
+      readUserId(request),
+    );
+    response.json(invite);
+  };
+
+  emailInviteKey = async (request: Request, response: Response): Promise<void> => {
+    const invite = await this.deps.projectService.emailInviteKey(
+      String(request.params.projectId),
+      readUserId(request),
+      request.body.email,
+    );
+    response.status(HTTP_STATUS.CREATED).json(invite);
+  };
+
+  joinWithInviteKey = async (request: Request, response: Response): Promise<void> => {
+    const membership = await this.deps.projectService.joinWithInviteKey(
+      readUserId(request),
+      request.body.inviteKey,
+    );
+    response.status(HTTP_STATUS.CREATED).json(membership);
+  };
+
+  delete = async (request: Request, response: Response): Promise<void> => {
+    await this.deps.projectService.delete(String(request.params.projectId), readUserId(request));
+    response.status(HTTP_STATUS.NO_CONTENT).send();
+  };
+
+  archive = async (request: Request, response: Response): Promise<void> => {
+    const project = await this.deps.projectService.archive(
+      String(request.params.projectId),
+      readUserId(request),
+    );
+    response.json(project);
+  };
+}

@@ -12,6 +12,7 @@ import { prisma } from "./db/prisma.js";
 import { logger } from "./logger/logger.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found-handler.js";
+import { AuditService } from "./modules/audit/audit-service.js";
 import { AccountService } from "./modules/auth/account-service.js";
 import { AuthController } from "./modules/auth/auth-controller.js";
 import { createAuthRouter } from "./modules/auth/auth-routes.js";
@@ -20,6 +21,10 @@ import { PasswordResetService } from "./modules/auth/password-reset-service.js";
 import { RegistrationService } from "./modules/auth/registration-service.js";
 import { createHealthRouter } from "./modules/health/health-routes.js";
 import { HealthService } from "./modules/health/health-service.js";
+import { ProjectAccessService } from "./modules/projects/project-access.js";
+import { ProjectController } from "./modules/projects/project-controller.js";
+import { createProjectRouter } from "./modules/projects/project-routes.js";
+import { ProjectService } from "./modules/projects/project-service.js";
 import { createPrismaRepositories } from "./repositories/create-prisma-repositories.js";
 
 export type AppOverrides = {
@@ -33,6 +38,8 @@ export function createApp(overrides: AppOverrides = {}) {
   const tokenService = new TokenService(env.jwtSecret, env.jwtExpiresIn);
   const emailNotificationService =
     overrides.emailNotificationService ?? new EmailNotificationService(env);
+  const auditService = new AuditService(repositories.auditLogs);
+  const projectAccess = new ProjectAccessService(repositories.projects);
   const registrationService = new RegistrationService({
     prisma,
     users: repositories.users,
@@ -56,11 +63,19 @@ export function createApp(overrides: AppOverrides = {}) {
     emailNotificationService,
   });
   const accountService = new AccountService(repositories.users, repositories.projects);
+  const projectService = new ProjectService({
+    projects: repositories.projects,
+    users: repositories.users,
+    projectAccess,
+    auditService,
+    emailNotificationService,
+  });
 
   app.use(helmet());
   app.use(cors({ origin: env.corsOrigin }));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
   app.use(pinoHttp({ logger }));
+
   app.use(API_PATHS.HEALTH, createHealthRouter(new HealthService(prisma)));
   app.use(
     API_PATHS.AUTH,
@@ -75,6 +90,15 @@ export function createApp(overrides: AppOverrides = {}) {
       users: repositories.users,
     }),
   );
+  app.use(
+    API_PATHS.PROJECTS,
+    createProjectRouter({
+      tokenService,
+      users: repositories.users,
+      projectController: new ProjectController({ projectService }),
+    }),
+  );
+
   app.use(notFoundHandler);
   app.use(errorHandler);
 

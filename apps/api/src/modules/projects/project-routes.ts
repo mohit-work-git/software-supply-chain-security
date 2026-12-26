@@ -1,0 +1,69 @@
+import { Router } from "express";
+import { PROJECT_ROUTES } from "../../constants/index.js";
+import type { TokenService } from "../../crypto/token-service.js";
+import { projectIdParamsSchema, projectUserParamsSchema } from "../../http/id-schemas.js";
+import { asyncHandler } from "../../http/async-handler.js";
+import { requireAuth } from "../../middleware/require-auth.js";
+import { validateBody, validateParams } from "../../middleware/validate.js";
+import type { UserRepository } from "../../repositories/user-repository.js";
+import type { ProjectController } from "./project-controller.js";
+import {
+  createProjectSchema,
+  inviteContributorSchema,
+  joinProjectSchema,
+  updateProjectSchema,
+} from "./project-schemas.js";
+
+export type ProjectRouteDependencies = {
+  tokenService: TokenService;
+  users: UserRepository;
+  projectController: ProjectController;
+};
+
+export function createProjectRouter(deps: ProjectRouteDependencies) {
+  const router = Router();
+  const auth = requireAuth(deps.tokenService, deps.users);
+  const controller = deps.projectController;
+  const projectParams = validateParams(projectIdParamsSchema);
+  const contributorParams = validateParams(projectUserParamsSchema);
+
+  router.post(PROJECT_ROUTES.ROOT, auth, validateBody(createProjectSchema), asyncHandler(controller.create));
+  router.get(PROJECT_ROUTES.ROOT, auth, asyncHandler(controller.list));
+  router.post(PROJECT_ROUTES.JOIN, auth, validateBody(joinProjectSchema), asyncHandler(controller.joinWithInviteKey));
+  router.get(PROJECT_ROUTES.BY_ID, auth, projectParams, asyncHandler(controller.get));
+  router.delete(PROJECT_ROUTES.BY_ID, auth, projectParams, asyncHandler(controller.delete));
+  router.patch(
+    PROJECT_ROUTES.BY_ID,
+    auth,
+    projectParams,
+    validateBody(updateProjectSchema),
+    asyncHandler(controller.rename),
+  );
+  router.get(PROJECT_ROUTES.CONTRIBUTORS, auth, projectParams, asyncHandler(controller.listContributors));
+  router.post(
+    PROJECT_ROUTES.CONTRIBUTORS,
+    auth,
+    projectParams,
+    validateBody(inviteContributorSchema),
+    asyncHandler(controller.inviteContributor),
+  );
+  router.delete(
+    PROJECT_ROUTES.CONTRIBUTOR_BY_ID,
+    auth,
+    contributorParams,
+    asyncHandler(controller.removeContributor),
+  );
+  router.get(PROJECT_ROUTES.INVITE_KEY, auth, projectParams, asyncHandler(controller.getInviteKey));
+  router.post(PROJECT_ROUTES.INVITE_KEY_ROTATE, auth, projectParams, asyncHandler(controller.rotateInviteKey));
+  router.post(
+    PROJECT_ROUTES.INVITES,
+    auth,
+    projectParams,
+    validateBody(inviteContributorSchema),
+    asyncHandler(controller.emailInviteKey),
+  );
+  router.post(PROJECT_ROUTES.ARCHIVE, auth, projectParams, asyncHandler(controller.archive));
+  router.get(PROJECT_ROUTES.AUDIT_LOGS, auth, projectParams, asyncHandler(controller.listAuditLogs));
+
+  return router;
+}
