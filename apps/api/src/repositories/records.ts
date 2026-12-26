@@ -83,9 +83,24 @@ export type FindingDetails = {
   };
 };
 
-export type OpenFindingRecord = {
+export type ScanFindingRecord = {
   id: string;
+  dependencyId: string;
+  advisoryId: string;
   osvId: string;
+  status: FindingStatus;
+};
+
+export type NewOpenFinding = {
+  dependencyId: string;
+  advisoryId: string;
+  seenAt: Date;
+};
+
+export type CreatedFindingRecord = {
+  id: string;
+  dependencyId: string;
+  advisoryId: string;
 };
 
 export type FindingListFilters = {

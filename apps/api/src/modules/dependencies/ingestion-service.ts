@@ -4,7 +4,8 @@ import {
   ContributorPackagePermission,
   ResolutionStatus,
 } from "@sscs/shared";
-import { ERROR_MESSAGES } from "../../constants/index.js";
+import { ERROR_MESSAGES, OUTBOUND_CONCURRENCY } from "../../constants/index.js";
+import { mapWithConcurrency } from "../../http/map-with-concurrency.js";
 import { withTransaction } from "../../db/transaction.js";
 import { ForbiddenError, NotFoundError } from "../../errors/app-error.js";
 import {
@@ -191,18 +192,14 @@ export class DependencyIngestionService {
     parsed: ParsedDependency[],
     packageLock?: Record<string, unknown>,
   ) {
-    const resolved = [];
-    for (const dependency of parsed) {
-      resolved.push({
-        dependency,
-        resolution: await this.deps.versionResolution.resolve(
-          dependency.packageName,
-          dependency.declaredRange,
-          packageLock,
-        ),
-      });
-    }
-    return resolved;
+    return mapWithConcurrency(parsed, OUTBOUND_CONCURRENCY, async (dependency) => ({
+      dependency,
+      resolution: await this.deps.versionResolution.resolve(
+        dependency.packageName,
+        dependency.declaredRange,
+        packageLock,
+      ),
+    }));
   }
 
   private async storeResolvedDependencies(input: {

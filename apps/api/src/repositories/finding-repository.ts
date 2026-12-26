@@ -4,20 +4,19 @@ import type { Page, PageSlice } from "../http/pagination.js";
 import { toFindingDetails } from "./finding-mapper.js";
 import { lookupFromNullable, type Lookup } from "./lookup.js";
 import type {
+  CreatedFindingRecord,
   FindingDetails,
   FindingListFilters,
-  OpenFindingRecord,
+  NewOpenFinding,
+  ScanFindingRecord,
 } from "./records.js";
 
 export interface FindingRepository {
-  findByDependencyAndAdvisory(
-    dependencyId: string,
-    advisoryId: string,
-  ): Promise<Lookup<{ id: string; status: FindingDetails["status"] }>>;
-  createOpen(dependencyId: string, advisoryId: string, seenAt: Date): Promise<{ id: string }>;
-  refresh(findingId: string, seenAt: Date, status: FindingDetails["status"]): Promise<void>;
-  listUnresolvedForDependency(dependencyId: string): Promise<OpenFindingRecord[]>;
-  markResolved(findingId: string): Promise<void>;
+  listForDependencies(dependencyIds: string[]): Promise<ScanFindingRecord[]>;
+  createOpenMany(findings: NewOpenFinding[]): Promise<CreatedFindingRecord[]>;
+  touch(findingIds: string[], seenAt: Date): Promise<void>;
+  reopen(findingIds: string[], seenAt: Date): Promise<void>;
+  markResolvedMany(findingIds: string[]): Promise<void>;
   listCurrentForProject(
     projectId: string,
     filters: FindingListFilters,
@@ -30,47 +29,67 @@ export interface FindingRepository {
 export class PrismaFindingRepository implements FindingRepository {
   constructor(private readonly prisma: DatabaseClient) {}
 
-  async findByDependencyAndAdvisory(dependencyId: string, advisoryId: string) {
-    const finding = await this.prisma.finding.findUnique({
-      where: { dependencyId_advisoryId: { dependencyId, advisoryId } },
-    });
-    return lookupFromNullable(finding ? { id: finding.id, status: finding.status } : null);
-  }
+  async listForDependencies(dependencyIds: string[]): Promise<ScanFindingRecord[]> {
+    if (dependencyIds.length === 0) {
+      return [];
+    }
 
-  async createOpen(dependencyId: string, advisoryId: string, seenAt: Date) {
-    const finding = await this.prisma.finding.create({
-      data: {
-        dependencyId,
-        advisoryId,
-        status: FindingStatus.OPEN,
-        firstSeen: seenAt,
-        lastSeen: seenAt,
-      },
-    });
-    return { id: finding.id };
-  }
-
-  async refresh(findingId: string, seenAt: Date, status: FindingDetails["status"]) {
-    await this.prisma.finding.update({
-      where: { id: findingId },
-      data: { lastSeen: seenAt, status },
-    });
-  }
-
-  async listUnresolvedForDependency(dependencyId: string): Promise<OpenFindingRecord[]> {
     const findings = await this.prisma.finding.findMany({
-      where: {
-        dependencyId,
-        status: { in: [FindingStatus.OPEN, FindingStatus.IGNORED, FindingStatus.FIXED] },
-      },
+      where: { dependencyId: { in: dependencyIds } },
       include: { advisory: true },
     });
-    return findings.map((finding) => ({ id: finding.id, osvId: finding.advisory.osvId }));
+    return findings.map((finding) => ({
+      id: finding.id,
+      dependencyId: finding.dependencyId,
+      advisoryId: finding.advisoryId,
+      osvId: finding.advisory.osvId,
+      status: finding.status,
+    }));
   }
 
-  async markResolved(findingId: string) {
-    await this.prisma.finding.update({
-      where: { id: findingId },
+  async createOpenMany(findings: NewOpenFinding[]): Promise<CreatedFindingRecord[]> {
+    if (findings.length === 0) {
+      return [];
+    }
+
+    return this.prisma.finding.createManyAndReturn({
+      data: findings.map((finding) => ({
+        dependencyId: finding.dependencyId,
+        advisoryId: finding.advisoryId,
+        status: FindingStatus.OPEN,
+        firstSeen: finding.seenAt,
+        lastSeen: finding.seenAt,
+      })),
+      select: { id: true, dependencyId: true, advisoryId: true },
+    });
+  }
+
+  async touch(findingIds: string[], seenAt: Date): Promise<void> {
+    if (findingIds.length === 0) {
+      return;
+    }
+    await this.prisma.finding.updateMany({
+      where: { id: { in: findingIds } },
+      data: { lastSeen: seenAt },
+    });
+  }
+
+  async reopen(findingIds: string[], seenAt: Date): Promise<void> {
+    if (findingIds.length === 0) {
+      return;
+    }
+    await this.prisma.finding.updateMany({
+      where: { id: { in: findingIds } },
+      data: { lastSeen: seenAt, status: FindingStatus.OPEN },
+    });
+  }
+
+  async markResolvedMany(findingIds: string[]): Promise<void> {
+    if (findingIds.length === 0) {
+      return;
+    }
+    await this.prisma.finding.updateMany({
+      where: { id: { in: findingIds } },
       data: { status: FindingStatus.RESOLVED },
     });
   }

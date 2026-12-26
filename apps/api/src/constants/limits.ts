@@ -45,3 +45,4 @@ export const MIN_RESCAN_INTERVAL_HOURS = 1;
 export const DEFAULT_PAGE = 1;
 export const DEFAULT_PAGE_LIMIT = 50;
 export const MAX_PAGE_LIMIT = 100;
+export const OUTBOUND_CONCURRENCY = 8;

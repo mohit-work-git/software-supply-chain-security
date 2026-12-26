@@ -103,17 +103,14 @@ export class VulnerabilityScanService {
         repositories.advisories,
         repositories.findings,
       );
-      const alerts: PendingScanAlert[] = [];
-      let newFindings = 0;
-
-      for (const [index, dependency] of dependencies.entries()) {
-        const synced = await synchronizer.synchronizeDependency(
-          dependency.id,
-          queryResults[index] ?? [],
-        );
-        newFindings += synced.newFindings;
-        alerts.push(...synced.alerts);
-      }
+      const synced = await synchronizer.synchronize(
+        dependencies.map((dependency, index) => ({
+          dependencyId: dependency.id,
+          advisories: queryResults[index] ?? [],
+        })),
+      );
+      const alerts = synced.alerts;
+      const newFindings = synced.newFindings;
 
       const scan = await repositories.scanRuns.recordSuccess({
         projectId,
