@@ -1,7 +1,8 @@
 import type { PrismaClient } from "@prisma/client";
 import type { INotificationService } from "../../adapters/email/notification-service.js";
-import { AUTH_MESSAGES, ERROR_MESSAGES, MAX_OTP_ATTEMPTS } from "../../constants/index.js";
+import { AUTH_MESSAGES, ERROR_MESSAGES, LOG_MESSAGES, MAX_OTP_ATTEMPTS } from "../../constants/index.js";
 import { createLoginOtp, loginOtpExpiry } from "../../crypto/login-otp.js";
+import { logger } from "../../logger/logger.js";
 import type { PasswordHasher } from "../../crypto/password-hasher.js";
 import { UnauthorizedError } from "../../errors/app-error.js";
 import { createPrismaRepositories } from "../../repositories/create-prisma-repositories.js";
@@ -24,18 +25,7 @@ export class PasswordResetService {
     const userLookup = await this.deps.users.findByEmail(email);
 
     if (userLookup.found) {
-      const otp = createLoginOtp();
-      await this.deps.loginOtps.replaceActive({
-        userId: userLookup.record.id,
-        purpose: "PASSWORD_RESET",
-        codeHash: await this.deps.passwordHasher.hash(otp),
-        expiresAt: loginOtpExpiry(new Date()),
-      });
-      await this.deps.emailNotificationService.send({
-        toEmail: userLookup.record.email,
-        title: AUTH_EMAIL.RESET_TITLE,
-        body: AUTH_EMAIL.resetBody(otp),
-      });
+      await this.sendResetCode(userLookup.record.id, userLookup.record.email);
     }
 
     return { message: AUTH_MESSAGES.RESET_CODE_SENT };
@@ -64,10 +54,33 @@ export class PasswordResetService {
     const passwordHash = await this.deps.passwordHasher.hash(password);
     await this.deps.prisma.$transaction(async (tx) => {
       const repos = createPrismaRepositories(tx);
-      await repos.loginOtps.consume(otpLookup.record.id, new Date());
+      const consumed = await repos.loginOtps.consume(otpLookup.record.id, new Date());
+      if (!consumed) {
+        throw new UnauthorizedError(ERROR_MESSAGES.INVALID_OTP);
+      }
       await repos.users.updatePassword(userLookup.record.id, passwordHash);
     });
 
     return { message: AUTH_MESSAGES.PASSWORD_UPDATED };
+  }
+
+  private async sendResetCode(userId: string, email: string) {
+    const otp = createLoginOtp();
+    await this.deps.loginOtps.replaceActive({
+      userId,
+      purpose: "PASSWORD_RESET",
+      codeHash: await this.deps.passwordHasher.hash(otp),
+      expiresAt: loginOtpExpiry(new Date()),
+    });
+
+    try {
+      await this.deps.emailNotificationService.send({
+        toEmail: email,
+        title: AUTH_EMAIL.RESET_TITLE,
+        body: AUTH_EMAIL.resetBody(otp),
+      });
+    } catch (error) {
+      logger.error({ err: error, userId }, LOG_MESSAGES.RESET_EMAIL_FAILED);
+    }
   }
 }

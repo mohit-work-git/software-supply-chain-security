@@ -1,5 +1,10 @@
 import type { INotificationService } from "../../adapters/email/notification-service.js";
-import { AUTH_MESSAGES, ERROR_MESSAGES, MAX_OTP_ATTEMPTS } from "../../constants/index.js";
+import {
+  AUTH_MESSAGES,
+  DUMMY_PASSWORD_HASH,
+  ERROR_MESSAGES,
+  MAX_OTP_ATTEMPTS,
+} from "../../constants/index.js";
 import { createLoginOtp, loginOtpExpiry } from "../../crypto/login-otp.js";
 import type { PasswordHasher } from "../../crypto/password-hasher.js";
 import type { TokenService } from "../../crypto/token-service.js";
@@ -21,15 +26,11 @@ export class LoginService {
 
   async login(email: string, password: string) {
     const userLookup = await this.deps.users.findByEmail(email);
-    if (!userLookup.found) {
-      throw new UnauthorizedError(ERROR_MESSAGES.INVALID_CREDENTIALS);
-    }
-
-    const passwordMatches = await this.deps.passwordHasher.verify(
-      password,
-      userLookup.record.passwordHash,
-    );
-    if (!passwordMatches) {
+    const passwordHash = userLookup.found
+      ? userLookup.record.passwordHash
+      : DUMMY_PASSWORD_HASH;
+    const passwordMatches = await this.deps.passwordHasher.verify(password, passwordHash);
+    if (!userLookup.found || !passwordMatches) {
       throw new UnauthorizedError(ERROR_MESSAGES.INVALID_CREDENTIALS);
     }
 
@@ -57,7 +58,10 @@ export class LoginService {
 
     const storedOtp = await this.requireActiveOtp(userLookup.record.id, "LOGIN");
     await this.assertOtpMatches(storedOtp, otp);
-    await this.deps.loginOtps.consume(storedOtp.id, new Date());
+    const consumed = await this.deps.loginOtps.consume(storedOtp.id, new Date());
+    if (!consumed) {
+      throw new UnauthorizedError(ERROR_MESSAGES.INVALID_OTP);
+    }
 
     return {
       token: this.deps.tokenService.sign(userLookup.record.id, userLookup.record.tokenVersion),

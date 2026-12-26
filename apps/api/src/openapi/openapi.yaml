@@ -267,8 +267,6 @@ paths:
                 $ref: "#/components/schemas/MessageResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
-        "502":
-          $ref: "#/components/responses/EmailDeliveryFailed"
   /api/auth/password/reset:
     post:
       tags: [Auth]

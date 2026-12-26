@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import { ERROR_MESSAGES } from "../constants/index.js";
+import { ERROR_MESSAGES, JWT_ALGORITHM } from "../constants/index.js";
 import { UnauthorizedError } from "../errors/app-error.js";
 
 type TokenPayload = {
@@ -20,13 +20,16 @@ export class TokenService {
 
   sign(userId: string, tokenVersion: number): string {
     return jwt.sign({ sub: userId, tokenVersion }, this.secret, {
+      algorithm: JWT_ALGORITHM,
       expiresIn: this.expiresIn,
     } as jwt.SignOptions);
   }
 
   verify(token: string): VerifiedToken {
     try {
-      const payload = jwt.verify(token, this.secret) as TokenPayload;
+      const payload = jwt.verify(token, this.secret, {
+        algorithms: [JWT_ALGORITHM],
+      }) as TokenPayload;
 
       if (!payload.sub || typeof payload.tokenVersion !== "number") {
         throw new UnauthorizedError(ERROR_MESSAGES.INVALID_TOKEN);

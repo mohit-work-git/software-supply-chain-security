@@ -27,6 +27,10 @@ export const NPM_REGISTRY_TIMEOUT_MS = 10_000;
 
 export const AUTH_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 export const AUTH_RATE_LIMIT_MAX = 20;
+export const AUTH_RATE_LIMIT_SWEEP_THRESHOLD = 1000;
+export const JWT_ALGORITHM = "HS256";
+export const DUMMY_PASSWORD_HASH =
+  "$2b$12$kWtT5KunnWAJfYN8kJRMte5xrgwnFGMybFx6HHC2EXknGjWq4u1JW";
 
 export const UNIQUE_CONSTRAINT_CODE = "P2002";
 export const TEST_NODE_ENV = "test";

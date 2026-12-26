@@ -1,12 +1,13 @@
+import type { PrismaClient } from "@prisma/client";
 import { ERROR_MESSAGES } from "../../constants/index.js";
+import { withTransaction } from "../../db/transaction.js";
 import { NotFoundError } from "../../errors/app-error.js";
-import type { ProjectRepository } from "../../repositories/project-repository.js";
 import type { UserRepository } from "../../repositories/user-repository.js";
 
 export class AccountService {
   constructor(
+    private readonly prisma: PrismaClient,
     private readonly users: UserRepository,
-    private readonly projects: ProjectRepository,
   ) {}
 
   async getProfile(userId: string) {
@@ -30,7 +31,9 @@ export class AccountService {
       throw new NotFoundError(ERROR_MESSAGES.USER_NOT_FOUND);
     }
 
-    await this.projects.deleteOwnedBy(userId);
-    await this.users.delete(userId);
+    await withTransaction(this.prisma, async (repositories) => {
+      await repositories.projects.deleteOwnedBy(userId);
+      await repositories.users.delete(userId);
+    });
   }
 }

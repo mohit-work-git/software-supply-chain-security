@@ -1,4 +1,4 @@
-import type { OtpPurpose } from "@prisma/client";
+import type { OtpPurpose, PrismaClient } from "@prisma/client";
 import type { DatabaseClient } from "../db/prisma.js";
 import { lookupFromNullable, type Lookup } from "./lookup.js";
 
@@ -22,7 +22,7 @@ export interface LoginOtpRepository {
   }): Promise<LoginOtpRecord>;
   findActiveByUserId(userId: string, purpose: OtpPurpose): Promise<Lookup<LoginOtpRecord>>;
   incrementAttempts(otpId: string): Promise<LoginOtpRecord>;
-  consume(otpId: string, consumedAt: Date): Promise<void>;
+  consume(otpId: string, consumedAt: Date): Promise<boolean>;
 }
 
 export class PrismaLoginOtpRepository implements LoginOtpRepository {
@@ -34,12 +34,13 @@ export class PrismaLoginOtpRepository implements LoginOtpRepository {
     codeHash: string;
     expiresAt: Date;
   }): Promise<LoginOtpRecord> {
-    await this.prisma.loginOtp.updateMany({
-      where: { userId: input.userId, purpose: input.purpose, consumedAt: null },
-      data: { consumedAt: new Date() },
+    return runOnClient(this.prisma, async (client) => {
+      await client.loginOtp.updateMany({
+        where: { userId: input.userId, purpose: input.purpose, consumedAt: null },
+        data: { consumedAt: new Date() },
+      });
+      return client.loginOtp.create({ data: input });
     });
-
-    return this.prisma.loginOtp.create({ data: input });
   }
 
   async findActiveByUserId(
@@ -66,10 +67,25 @@ export class PrismaLoginOtpRepository implements LoginOtpRepository {
     });
   }
 
-  async consume(otpId: string, consumedAt: Date): Promise<void> {
-    await this.prisma.loginOtp.update({
-      where: { id: otpId },
+  async consume(otpId: string, consumedAt: Date): Promise<boolean> {
+    const result = await this.prisma.loginOtp.updateMany({
+      where: { id: otpId, consumedAt: null },
       data: { consumedAt },
     });
+    return result.count === 1;
   }
+}
+
+async function runOnClient<T>(
+  prisma: DatabaseClient,
+  work: (client: DatabaseClient) => Promise<T>,
+): Promise<T> {
+  if (canStartTransaction(prisma)) {
+    return prisma.$transaction((tx) => work(tx));
+  }
+  return work(prisma);
+}
+
+function canStartTransaction(prisma: DatabaseClient): prisma is PrismaClient {
+  return "$transaction" in prisma;
 }

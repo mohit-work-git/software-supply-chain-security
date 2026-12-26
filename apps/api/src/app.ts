@@ -122,7 +122,7 @@ export function createApp(overrides: AppOverrides = {}) {
     passwordHasher,
     emailNotificationService,
   });
-  const accountService = new AccountService(repositories.users, repositories.projects);
+  const accountService = new AccountService(prisma, repositories.users);
   const projectService = new ProjectService({
     projects: repositories.projects,
     users: repositories.users,
