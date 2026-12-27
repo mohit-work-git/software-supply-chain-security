@@ -49,3 +49,4 @@ export type {
 } from "./dto/findings/finding.dto.js";
 export type { AlertDto } from "./dto/alerts/alert.dto.js";
 export type { PaginatedDto, PaginationQueryDto } from "./dto/pagination.dto.js";
+export { MAX_NAME_LENGTH, MAX_PASSWORD_BYTES, NAME_TOO_LONG, PASSWORD_TOO_LONG } from "./validation-limits.js";

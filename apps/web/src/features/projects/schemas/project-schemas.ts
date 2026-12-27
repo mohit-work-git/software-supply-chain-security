@@ -1,9 +1,17 @@
-import { ContributorPackagePermission } from "@sscs/shared";
+import {
+  ContributorPackagePermission,
+  MAX_NAME_LENGTH,
+  NAME_TOO_LONG,
+} from "@sscs/shared";
 import { z } from "zod";
 import { APP_VALIDATION } from "@/app/config/strings";
 
 export const projectNameSchema = z.object({
-  name: z.string().trim().min(1, APP_VALIDATION.NAME_REQUIRED),
+  name: z
+    .string()
+    .trim()
+    .min(1, APP_VALIDATION.NAME_REQUIRED)
+    .max(MAX_NAME_LENGTH, NAME_TOO_LONG),
 });
 
 export const createProjectSchema = projectNameSchema.extend({

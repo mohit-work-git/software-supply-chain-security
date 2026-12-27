@@ -1,5 +1,7 @@
 import { DependencyScope } from "@sscs/shared";
-import type { ParsedDependency } from "./manifest-parser.js";
+import { ERROR_MESSAGES, MAX_MANIFEST_DEPENDENCIES } from "../../constants/index.js";
+import { ValidationError } from "../../errors/app-error.js";
+import { parseManifest, type ParsedDependency } from "./manifest-parser.js";
 
 const NODE_MODULES_SEGMENT = "node_modules/";
 const TRANSITIVE_DECLARED_RANGE = "*";
@@ -10,6 +12,17 @@ export type LockfilePackage = {
   version: string | null;
   isDev: boolean;
 };
+
+export function readValidatedManifest(
+  packageJson: Record<string, unknown>,
+  packageLock?: Record<string, unknown>,
+): ParsedDependency[] {
+  const parsed = collectManifestDependencies(parseManifest(packageJson), packageLock);
+  if (parsed.length > MAX_MANIFEST_DEPENDENCIES) {
+    throw new ValidationError(ERROR_MESSAGES.MANIFEST_TOO_LARGE);
+  }
+  return parsed;
+}
 
 export function collectManifestDependencies(
   directs: ParsedDependency[],

@@ -99,7 +99,6 @@ export function createApp(overrides: AppOverrides = {}) {
     versionResolution,
     scanService,
     alertService,
-    auditService,
   });
   const packageChangeService = new PackageChangeService({
     prisma,

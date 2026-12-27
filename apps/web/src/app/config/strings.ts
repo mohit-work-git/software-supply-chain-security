@@ -117,6 +117,7 @@ export const AUDIT_ACTION_STRINGS = {
   SCAN_FAILED: "Scan failed",
   FINDING_IGNORED: "Finding ignored",
   FINDING_FIXED: "Finding marked fixed",
+  FINDING_REOPENED: "Finding reopened",
   CONTRIBUTOR_INVITED: "Contributor invited",
   CONTRIBUTOR_REMOVED: "Contributor removed",
   PACKAGE_CHANGE_REQUESTED: "Package change requested",

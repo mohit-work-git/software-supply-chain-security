@@ -11,4 +11,17 @@ describe("readSafeReturnPath", () => {
     expect(readSafeReturnPath("https://evil.example")).toBe(APP_ROUTES.projects);
     expect(readSafeReturnPath("//evil.example")).toBe(APP_ROUTES.projects);
   });
+
+  it.each([
+    APP_ROUTES.login,
+    APP_ROUTES.register,
+    APP_ROUTES.forgotPassword,
+    APP_ROUTES.resetPassword,
+    APP_ROUTES.sessionExpired,
+    `${APP_ROUTES.login}/?next=/account`,
+    `/account/..${APP_ROUTES.login}`,
+    APP_ROUTES.login.toUpperCase(),
+  ])("rejects the authentication route %s", (path) => {
+    expect(readSafeReturnPath(path)).toBe(APP_ROUTES.projects);
+  });
 });

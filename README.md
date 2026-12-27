@@ -70,7 +70,7 @@ npm run lint --workspace=@sscs/api
 | `JWT_SECRET` | Signing key for access tokens |
 | `INVITE_SECRET` | HMAC and encryption key for invite keys |
 | `CORS_ORIGIN` | Allowed browser origin |
-| `CRON_SECRET` | Bearer secret for `GET /api/jobs/rescan` |
+| `CRON_SECRET` | Bearer secret for `GET` and `POST` `/api/jobs/rescan` |
 | `OSV_BASE_URL` | OSV API base URL |
 | `NPM_REGISTRY_URL` | npm registry base URL |
 | `GEMINI_API_KEY` | Optional server-side key for on-demand AI vulnerability explanations |
@@ -122,13 +122,18 @@ npm run lint --workspace=@sscs/api
 | GET | `/api/alerts` |
 | POST | `/api/alerts/:alertId/read` |
 | GET | `/api/jobs/rescan` |
+| POST | `/api/jobs/rescan` |
 
-Collection routes accept `page` (default 1) and `limit` (default 50, max 100) and return `{ items, page, limit, total }`. `GET /api/notifications` paginates `alerts` and `approvals` independently with the same query.
+Collection routes accept `page` (default 1) and `limit` (default 50, max 100) and return `{ items, page, limit, total }`. `GET /api/notifications` accepts `alertsPage` and `approvalsPage` to paginate each list separately; both default to `page`.
 
 Invite keys are stored as lookup hashes. The owner can still read the current key because it is encrypted at rest with `INVITE_SECRET`. Rotating `INVITE_SECRET` invalidates existing invite lookup and decryption. `POST /api/projects/:projectId/contributors` emails the current invite key; membership is created only after the invitee joins with that key.
 
+Importing a manifest under an existing project name returns 409 Conflict and leaves that project unchanged. Use `PUT /api/projects/:projectId/manifest` to update an existing project's dependencies. A new project and its dependencies are saved together.
+
 When a lockfile is imported, every `packages` entry under `node_modules` is stored, including nested installs, up to 500 packages. Scans query those resolved versions, not only direct `package.json` dependencies.
 
-`DELETE /api/auth/me` requires `{ "password": "..." }`.
+`DELETE /api/auth/me` requires `{ "password": "..." }`. An incorrect password returns 400 and keeps the user signed in.
+
+User and project names can contain up to 100 characters. Passwords can contain up to 72 UTF-8 bytes.
 
 The OpenAPI contract lives in [`apps/api/src/openapi/openapi.yaml`](apps/api/src/openapi/openapi.yaml).

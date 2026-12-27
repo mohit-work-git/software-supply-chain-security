@@ -19,6 +19,13 @@ export class ValidationError extends AppError {
   }
 }
 
+export class IncorrectPasswordError extends AppError {
+  constructor() {
+    super(400, ERROR_CODES.INCORRECT_PASSWORD, ERROR_MESSAGES.INCORRECT_PASSWORD);
+    this.name = "IncorrectPasswordError";
+  }
+}
+
 export class UnauthorizedError extends AppError {
   constructor(message: string = ERROR_MESSAGES.AUTHENTICATION_REQUIRED) {
     super(401, ERROR_CODES.UNAUTHORIZED, message);

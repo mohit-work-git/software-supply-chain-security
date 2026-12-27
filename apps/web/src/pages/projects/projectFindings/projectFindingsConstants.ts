@@ -7,6 +7,7 @@ export const PROJECT_FINDINGS_STRINGS = {
   anyScope: "Any scope",
   ignore: "Ignore",
   markFixed: "Mark fixed",
+  reopen: "Reopen",
   severity: "Severity",
   unknownSeverity: "Unknown",
   installed: "Installed",

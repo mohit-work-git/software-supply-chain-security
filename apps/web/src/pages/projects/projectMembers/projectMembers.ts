@@ -42,7 +42,11 @@ export function useProjectMembers() {
   const inviteKeyQuery = useQuery({
     queryKey: queryKeys.inviteKey(workspace.projectId),
     queryFn: () => getInviteKey(workspace.projectId),
-    enabled: Boolean(workspace.projectId) && workspace.isOwner,
+    enabled:
+      Boolean(workspace.projectId) &&
+      workspace.isOwner &&
+      Boolean(workspace.projectQuery.data) &&
+      !workspace.isArchived,
   });
 
   async function refreshMembers() {

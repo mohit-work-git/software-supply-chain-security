@@ -6,12 +6,11 @@ import {
 } from "@sscs/shared";
 import {
   ERROR_MESSAGES,
-  MAX_MANIFEST_DEPENDENCIES,
   OUTBOUND_CONCURRENCY,
 } from "../../constants/index.js";
 import { mapWithConcurrency } from "../../http/map-with-concurrency.js";
 import { withTransaction } from "../../db/transaction.js";
-import { ForbiddenError, NotFoundError, ValidationError } from "../../errors/app-error.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../../errors/app-error.js";
 import {
   toPageSlice,
   toPaginated,
@@ -19,14 +18,16 @@ import {
 } from "../../http/pagination.js";
 import type { AppRepositories } from "../../repositories/create-prisma-repositories.js";
 import type { DependencyRepository } from "../../repositories/dependency-repository.js";
+import type { DependencyRecord } from "../../repositories/records.js";
 import type { ProjectRepository } from "../../repositories/project-repository.js";
 import type { AlertService } from "../alerts/alert-service.js";
-import type { AuditService } from "../audit/audit-service.js";
 import type { VulnerabilityScanService } from "../scans/scan-service.js";
 import { ALERT_TITLES } from "./dependency-constants.js";
-import { collectManifestDependencies } from "./lockfile-graph.js";
-import { parseManifest, type ParsedDependency } from "./manifest-parser.js";
+import { readValidatedManifest } from "./lockfile-graph.js";
+import type { ParsedDependency } from "./manifest-parser.js";
 import type { VersionResolutionService } from "./version-resolution-service.js";
+
+const NODE_MODULES_PREFIX = "node_modules/";
 
 export type ManifestImport = {
   imported: number;
@@ -85,32 +86,59 @@ export type DependencyIngestionDependencies = {
   versionResolution: VersionResolutionService;
   scanService: VulnerabilityScanService;
   alertService: AlertService;
-  auditService: AuditService;
 };
 
 export class DependencyIngestionService {
   constructor(private readonly deps: DependencyIngestionDependencies) {}
 
   async importManifest(ownerId: string, input: ImportManifestInput) {
-    const project = await this.findOrCreateProject({
-      ownerId,
-      name: input.name,
-      contributorPackagePermission:
-        input.contributorPackagePermission ?? ContributorPackagePermission.CANNOT_MODIFY,
+    const parsed = readValidatedManifest(input.packageJson, input.packageLock);
+    const existing = await this.deps.projects.findByOwnerAndName(ownerId, input.name);
+    if (existing.found) {
+      throw new ConflictError(ERROR_MESSAGES.PROJECT_NAME_TAKEN);
+    }
+
+    const resolvedDependencies = await this.resolveAll(parsed, input.packageLock);
+    const created = await withTransaction(this.deps.prisma, async (repositories) => {
+      const project = await repositories.projects.createWithOwnerMembership({
+        ownerId,
+        name: input.name,
+        contributorPackagePermission:
+          input.contributorPackagePermission ?? ContributorPackagePermission.CANNOT_MODIFY,
+      });
+      await repositories.auditLogs.record(project.id, ownerId, AuditAction.PROJECT_CREATED);
+      const projectWithOwner = await repositories.projects.findByIdWithOwner(project.id);
+      if (!projectWithOwner.found) {
+        throw new NotFoundError(ERROR_MESSAGES.PROJECT_NOT_FOUND);
+      }
+      const persisted = await this.storePreparedManifest(
+        {
+          projectId: project.id,
+          actorId: ownerId,
+          owner: projectWithOwner.record.owner,
+          parsed,
+          resolvedDependencies,
+        },
+        repositories,
+      );
+      return { projectId: project.id, persisted };
     });
-    const result = await this.applyManifest({
-      projectId: project.id,
-      actorId: ownerId,
-      packageJson: input.packageJson,
-      packageLock: input.packageLock,
-    });
-    return { projectId: project.id, ...result };
+    const result = await this.finishManifest(created.projectId, ownerId, created.persisted);
+    return { projectId: created.projectId, ...result };
   }
 
   async applyManifest(input: ApplyManifestInput): Promise<ManifestImport> {
     const persisted = await this.persistManifest(input);
+    return this.finishManifest(input.projectId, input.actorId, persisted);
+  }
+
+  private async finishManifest(
+    projectId: string,
+    actorId: string,
+    persisted: PersistManifestResult,
+  ): Promise<ManifestImport> {
     await this.notifyUnresolved(persisted.alerts);
-    const scan = await this.deps.scanService.scanProject(input.projectId, input.actorId);
+    const scan = await this.deps.scanService.scanProject(projectId, actorId);
     return {
       imported: persisted.imported,
       resolved: persisted.resolved,
@@ -133,10 +161,7 @@ export class DependencyIngestionService {
       throw new ForbiddenError(ERROR_MESSAGES.ARCHIVED_PROJECT);
     }
 
-    const parsed = collectManifestDependencies(parseManifest(input.packageJson), input.packageLock);
-    if (parsed.length > MAX_MANIFEST_DEPENDENCIES) {
-      throw new ValidationError(ERROR_MESSAGES.MANIFEST_TOO_LARGE);
-    }
+    const parsed = readValidatedManifest(input.packageJson, input.packageLock);
     return {
       projectId: projectLookup.record.id,
       actorId: input.actorId,
@@ -224,6 +249,9 @@ export class DependencyIngestionService {
   }) {
     const current = await input.repositories.dependencies.listCurrent(input.projectId);
     const keptIds: string[] = [];
+    const incomingPaths = new Set(
+      input.resolvedDependencies.map((item) => item.dependency.installPath),
+    );
     const alerts: UnresolvedAlert[] = [];
     let resolved = 0;
     let unresolved = 0;
@@ -234,6 +262,7 @@ export class DependencyIngestionService {
         owner: input.owner,
         item,
         current,
+        incomingPaths,
         dependencies: input.repositories.dependencies,
       });
       keptIds.push(saved.id);
@@ -263,11 +292,8 @@ export class DependencyIngestionService {
       dependency: ParsedDependency;
       resolution: Awaited<ReturnType<VersionResolutionService["resolve"]>>;
     };
-    current: Array<{
-      id: string;
-      installPath: string;
-      resolutionStatus: string;
-    }>;
+    current: DependencyRecord[];
+    incomingPaths: Set<string>;
     dependencies: DependencyRepository;
   }) {
     const storedDependency = {
@@ -280,8 +306,10 @@ export class DependencyIngestionService {
       source: input.item.resolution.source,
       resolutionStatus: input.item.resolution.resolutionStatus,
     };
-    const existing = input.current.find(
-      (candidate) => candidate.installPath === input.item.dependency.installPath,
+    const existing = findExistingDependency(
+      input.item.dependency,
+      input.current,
+      input.incomingPaths,
     );
     const saved = existing
       ? await input.dependencies.updateCurrent(existing.id, storedDependency)
@@ -307,22 +335,29 @@ export class DependencyIngestionService {
           },
     };
   }
+}
 
-  private async findOrCreateProject(input: {
-    ownerId: string;
-    name: string;
-    contributorPackagePermission: ContributorPackagePermission;
-  }) {
-    const existing = await this.deps.projects.findByOwnerAndName(input.ownerId, input.name);
-    if (existing.found) {
-      if (existing.record.archived) {
-        throw new ForbiddenError(ERROR_MESSAGES.ARCHIVED_PROJECT);
-      }
-      return existing.record;
-    }
-
-    const project = await this.deps.projects.createWithOwnerMembership(input);
-    await this.deps.auditService.record(project.id, input.ownerId, AuditAction.PROJECT_CREATED);
-    return project;
+function findExistingDependency(
+  dependency: ParsedDependency,
+  current: DependencyRecord[],
+  incomingPaths: Set<string>,
+): DependencyRecord | undefined {
+  const exact = current.find((candidate) => candidate.installPath === dependency.installPath);
+  if (exact) {
+    return exact;
   }
+
+  // Adding or removing a lockfile changes the stored path of a top-level package.
+  const lockfilePath = `${NODE_MODULES_PREFIX}${dependency.packageName}`;
+  const isTopLevel =
+    dependency.installPath === dependency.packageName || dependency.installPath === lockfilePath;
+  if (!isTopLevel) {
+    return undefined;
+  }
+  return current.find(
+    (candidate) =>
+      candidate.packageName === dependency.packageName &&
+      (candidate.installPath === dependency.packageName || candidate.installPath === lockfilePath) &&
+      !incomingPaths.has(candidate.installPath),
+  );
 }

@@ -147,6 +147,19 @@ export function ProjectFindings() {
                   </Button>
                 </div>
               ) : null}
+              {findings.canMutate &&
+              (finding.status === FindingStatus.FIXED ||
+                finding.status === FindingStatus.IGNORED) ? (
+                <div className={projectFindingsStyles.actions}>
+                  <Button
+                    variant="outline"
+                    disabled={findings.isUpdating}
+                    onClick={() => void findings.changeFindingStatus(finding.id, "OPEN")}
+                  >
+                    {PROJECT_FINDINGS_STRINGS.reopen}
+                  </Button>
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>

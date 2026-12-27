@@ -1,3 +1,4 @@
+import type { UpdateFindingRequestDto } from "@sscs/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { DEFAULT_PAGE } from "@/app/config/constants";
@@ -35,7 +36,7 @@ export function useProjectFindings() {
       nextStatus,
     }: {
       findingId: string;
-      nextStatus: "IGNORED" | "FIXED";
+      nextStatus: UpdateFindingRequestDto["status"];
     }) => updateFinding(findingId, nextStatus),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
@@ -57,7 +58,10 @@ export function useProjectFindings() {
     setApplied({ status: "", scope: "", packageName: "" });
   }
 
-  async function changeFindingStatus(findingId: string, nextStatus: "IGNORED" | "FIXED") {
+  async function changeFindingStatus(
+    findingId: string,
+    nextStatus: UpdateFindingRequestDto["status"],
+  ) {
     setActionError(null);
     try {
       await updateMutation.mutateAsync({ findingId, nextStatus });

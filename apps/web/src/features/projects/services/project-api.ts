@@ -1,6 +1,7 @@
 import type {
   ContributorPackagePermission,
   CreateProjectRequestDto,
+  UpdateFindingRequestDto,
   UpdateProjectRequestDto,
 } from "@sscs/shared";
 import { LONG_REQUEST_TIMEOUT_MS, MAX_PAGE_LIMIT } from "@/app/config/constants";
@@ -169,7 +170,7 @@ export function listFindings(projectId: string, query: FindingListQuery) {
   );
 }
 
-export function updateFinding(findingId: string, status: "IGNORED" | "FIXED") {
+export function updateFinding(findingId: string, status: UpdateFindingRequestDto["status"]) {
   return apiRequest(`/api/findings/${findingId}`, findingSchema, {
     method: "PATCH",
     body: { status },

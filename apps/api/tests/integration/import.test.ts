@@ -87,7 +87,7 @@ test("import stores lockfile versions and creates findings", async () => {
         packageLock,
       }),
     });
-    assert.equal(reimport.status, 201);
+    assert.equal(reimport.status, 409);
     const findingsAfter = (await (
       await fetch(`${server.baseUrl}/api/projects/${imported.projectId}/findings`, {
         headers: { authorization: `Bearer ${token}` },
