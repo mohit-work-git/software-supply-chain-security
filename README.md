@@ -73,6 +73,8 @@ npm run lint --workspace=@sscs/api
 | `CRON_SECRET` | Bearer secret for `GET /api/jobs/rescan` |
 | `OSV_BASE_URL` | OSV API base URL |
 | `NPM_REGISTRY_URL` | npm registry base URL |
+| `GEMINI_API_KEY` | Optional server-side key for on-demand AI vulnerability explanations |
+| `GEMINI_MODEL` | Gemini model used for explanations (default `gemini-3.5-flash-lite`) |
 | `SMTP_*` | Optional mail delivery |
 | `DEFAULT_RESCAN_INTERVAL_HOURS` | Local scheduled rescan interval |
 
@@ -113,6 +115,7 @@ npm run lint --workspace=@sscs/api
 | GET | `/api/projects/:projectId/findings` |
 | GET | `/api/projects/:projectId/audit-logs` |
 | PATCH | `/api/findings/:findingId` |
+| POST | `/api/findings/:findingId/explain` |
 | GET | `/api/notifications` |
 | POST | `/api/approvals/:approvalId/approve` |
 | POST | `/api/approvals/:approvalId/reject` |

@@ -13,6 +13,15 @@ export type UpdateFindingRequestDto = {
   status: "IGNORED" | "FIXED";
 };
 
+export type FindingExplanationDto = {
+  description: string;
+  impact: string;
+  remediation: string;
+  codeExample: string;
+  model: string;
+  generatedAt: string;
+};
+
 export type FindingDto = {
   id: string;
   dependencyId: string;

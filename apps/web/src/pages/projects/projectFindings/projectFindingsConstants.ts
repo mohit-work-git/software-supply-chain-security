@@ -12,4 +12,18 @@ export const PROJECT_FINDINGS_STRINGS = {
   installed: "Installed",
   explanation: "Explanation",
   fixedIn: "Fixed in",
+  explainWithAi: "Explain with AI",
+  explaining: "Generating explanation…",
+  hideExplanation: "Hide explanation",
+  showExplanation: "Show explanation",
+  retryExplanation: "Retry AI explanation",
+  aiExplanation: "AI explanation",
+  aiDescription: "What happened",
+  aiImpact: "Potential impact",
+  aiRemediation: "How to fix it",
+  aiCodeExample: "Illustrative example",
+  aiPrivacy:
+    "Explain with AI sends the selected finding's advisory and dependency details to Google Gemini.",
+  aiDisclaimer:
+    "AI-generated from the advisory. Your source code was not analyzed. Verify fixes against the original advisory.",
 } as const;

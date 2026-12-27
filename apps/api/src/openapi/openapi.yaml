@@ -889,6 +889,50 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/findings/{findingId}/explain:
+    post:
+      tags: [Findings]
+      operationId: explainFinding
+      summary: Explain a vulnerability with AI
+      description: |
+        Available to every project member. Sends the advisory and dependency details to Google Gemini.
+        Successful explanations are cached in the API process for up to 24 hours.
+      parameters:
+        - $ref: "#/components/parameters/FindingId"
+      responses:
+        "200":
+          description: AI-generated explanation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [description, impact, remediation, codeExample, model, generatedAt]
+                properties:
+                  description:
+                    type: string
+                  impact:
+                    type: string
+                  remediation:
+                    type: string
+                  codeExample:
+                    type: string
+                  model:
+                    type: string
+                  generatedAt:
+                    type: string
+                    format: date-time
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          description: Explanation rate limit or Gemini quota reached
+        "502":
+          description: Gemini failed to generate a valid explanation
+        "503":
+          description: AI explanations are not configured
   /api/notifications:
     get:
       tags: [Alerts]

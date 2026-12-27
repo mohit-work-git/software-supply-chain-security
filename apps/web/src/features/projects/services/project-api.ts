@@ -8,6 +8,7 @@ import { withPagination } from "@/lib/pagination-query";
 import { apiRequest, apiRequestEmpty } from "@/services/api/api-client";
 import {
   emailedInviteSchema,
+  findingExplanationSchema,
   findingSchema,
   importProjectResponseSchema,
   inviteKeySchema,
@@ -172,5 +173,12 @@ export function updateFinding(findingId: string, status: "IGNORED" | "FIXED") {
   return apiRequest(`/api/findings/${findingId}`, findingSchema, {
     method: "PATCH",
     body: { status },
+  });
+}
+
+export function explainFinding(findingId: string) {
+  return apiRequest(`/api/findings/${findingId}/explain`, findingExplanationSchema, {
+    method: "POST",
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 }

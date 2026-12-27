@@ -54,6 +54,18 @@ export class EmailDeliveryError extends AppError {
   }
 }
 
+const BAD_GATEWAY_STATUS = 502;
+
+export class AiExplanationError extends AppError {
+  constructor(message: string, options?: ErrorOptions) {
+    super(BAD_GATEWAY_STATUS, ERROR_CODES.AI_EXPLANATION_FAILED, message);
+    this.name = "AiExplanationError";
+    if (options?.cause !== undefined) {
+      this.cause = options.cause;
+    }
+  }
+}
+
 export class RateLimitError extends AppError {
   constructor(message: string = ERROR_MESSAGES.RATE_LIMITED) {
     super(429, ERROR_CODES.RATE_LIMITED, message);
