@@ -29,7 +29,6 @@ export function Account() {
         <h1 className={accountStyles.title}>{ACCOUNT_STRINGS.title}</h1>
         <p className={accountStyles.description}>{ACCOUNT_STRINGS.description}</p>
       </div>
-      {account.formError ? <Alert tone="danger">{account.formError}</Alert> : null}
       <Card>
         <h2 className={accountStyles.sectionTitle}>{ACCOUNT_STRINGS.profile}</h2>
         <dl className={accountStyles.profileList}>
@@ -76,6 +75,7 @@ export function Account() {
             onSubmit={account.deleteForm.handleSubmit(account.confirmDelete)}
             noValidate
           >
+            {account.formError ? <Alert tone="danger">{account.formError}</Alert> : null}
             <PasswordField
               id="delete-password"
               label={FIELD_STRINGS.password}

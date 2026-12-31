@@ -11,33 +11,50 @@ type RateLimitEntry = {
   resetAt: number;
 };
 
+export interface RateLimiter {
+  consume(key: string): void;
+}
+
 export function createRateLimiter(
   windowMs = AUTH_RATE_LIMIT_WINDOW_MS,
   maxRequests = AUTH_RATE_LIMIT_MAX,
 ) {
-  const hits = new Map<string, RateLimitEntry>();
+  const limiter = createMemoryRateLimiter(windowMs, maxRequests);
 
   return (request: Request, _response: Response, next: NextFunction): void => {
     const key = request.ip ?? request.socket.remoteAddress ?? "unknown";
-    const now = Date.now();
-    if (hits.size >= AUTH_RATE_LIMIT_SWEEP_THRESHOLD) {
-      sweepExpired(hits, now);
-    }
-    const current = hits.get(key);
-
-    if (!current || current.resetAt <= now) {
-      hits.set(key, { count: 1, resetAt: now + windowMs });
-      next();
+    try {
+      limiter.consume(key);
+    } catch (error) {
+      next(error);
       return;
     }
-
-    if (current.count >= maxRequests) {
-      next(new RateLimitError());
-      return;
-    }
-
-    current.count += 1;
     next();
+  };
+}
+
+export function createMemoryRateLimiter(windowMs: number, maxRequests: number): RateLimiter {
+  const hits = new Map<string, RateLimitEntry>();
+
+  return {
+    consume(key: string): void {
+      const now = Date.now();
+      if (hits.size >= AUTH_RATE_LIMIT_SWEEP_THRESHOLD) {
+        sweepExpired(hits, now);
+      }
+      const current = hits.get(key);
+
+      if (!current || current.resetAt <= now) {
+        hits.set(key, { count: 1, resetAt: now + windowMs });
+        return;
+      }
+
+      if (current.count >= maxRequests) {
+        throw new RateLimitError();
+      }
+
+      current.count += 1;
+    },
   };
 }
 

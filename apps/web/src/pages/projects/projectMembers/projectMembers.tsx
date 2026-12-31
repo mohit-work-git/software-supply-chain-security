@@ -45,7 +45,7 @@ export function ProjectMembers() {
       </div>
       {members.actionError ? <Alert tone="danger">{members.actionError}</Alert> : null}
       {members.infoMessage ? <Alert tone="success">{members.infoMessage}</Alert> : null}
-      {members.isOwner ? (
+      {members.isOwner && !members.isArchived ? (
         <Card>
           <h3 className="text-base font-semibold">{PROJECT_MEMBERS_STRINGS.inviteKey}</h3>
           {members.inviteKeyQuery.data ? (

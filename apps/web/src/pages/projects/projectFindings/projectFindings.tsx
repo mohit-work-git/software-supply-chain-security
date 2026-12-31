@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { FindingExplanation } from "./findingExplanation.tsx";
 import { useProjectFindings } from "./projectFindings.ts";
 import { PROJECT_FINDINGS_STRINGS } from "./projectFindingsConstants.ts";
 import { projectFindingsStyles } from "./projectFindingsStyles.ts";
@@ -45,6 +46,7 @@ export function ProjectFindings() {
       <div>
         <h2 className="text-lg font-semibold">{PROJECT_FINDINGS_STRINGS.title}</h2>
         <p className="mt-1 text-sm text-muted">{PROJECT_FINDINGS_STRINGS.description}</p>
+        <p className="mt-1 text-sm text-muted">{PROJECT_FINDINGS_STRINGS.aiPrivacy}</p>
       </div>
       <form
         className={projectFindingsStyles.filters}
@@ -122,6 +124,10 @@ export function ProjectFindings() {
                   ? ` · ${PROJECT_FINDINGS_STRINGS.fixedIn} ${finding.fixedVersion}`
                   : ""}
               </p>
+              <FindingExplanation
+                key={`${finding.id}:${finding.installedVersion}`}
+                findingId={finding.id}
+              />
               {findings.canMutate && finding.status === FindingStatus.OPEN ? (
                 <div className={projectFindingsStyles.actions}>
                   <Button
@@ -138,6 +144,19 @@ export function ProjectFindings() {
                     onClick={() => void findings.changeFindingStatus(finding.id, "FIXED")}
                   >
                     {PROJECT_FINDINGS_STRINGS.markFixed}
+                  </Button>
+                </div>
+              ) : null}
+              {findings.canMutate &&
+              (finding.status === FindingStatus.FIXED ||
+                finding.status === FindingStatus.IGNORED) ? (
+                <div className={projectFindingsStyles.actions}>
+                  <Button
+                    variant="outline"
+                    disabled={findings.isUpdating}
+                    onClick={() => void findings.changeFindingStatus(finding.id, "OPEN")}
+                  >
+                    {PROJECT_FINDINGS_STRINGS.reopen}
                   </Button>
                 </div>
               ) : null}

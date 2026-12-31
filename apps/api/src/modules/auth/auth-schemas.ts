@@ -1,3 +1,4 @@
+import { MAX_NAME_LENGTH, MAX_PASSWORD_BYTES, NAME_TOO_LONG, PASSWORD_TOO_LONG } from "@sscs/shared";
 import { z } from "zod";
 import { MIN_PASSWORD_LENGTH } from "../../constants/index.js";
 import { AUTH_VALIDATION } from "./auth-constants.js";
@@ -8,15 +9,25 @@ const emailSchema = z
   .email(AUTH_VALIDATION.EMAIL_INVALID)
   .transform((value) => value.toLowerCase());
 
+const passwordLimit = (password: string) => Buffer.byteLength(password, "utf8") <= MAX_PASSWORD_BYTES;
+const newPasswordSchema = z
+  .string()
+  .min(MIN_PASSWORD_LENGTH, AUTH_VALIDATION.PASSWORD_TOO_SHORT)
+  .refine(passwordLimit, PASSWORD_TOO_LONG);
+const existingPasswordSchema = z
+  .string()
+  .min(1, AUTH_VALIDATION.PASSWORD_REQUIRED)
+  .refine(passwordLimit, PASSWORD_TOO_LONG);
+
 export const registerSchema = z.object({
-  name: z.string().trim().min(1, AUTH_VALIDATION.NAME_REQUIRED),
+  name: z.string().trim().min(1, AUTH_VALIDATION.NAME_REQUIRED).max(MAX_NAME_LENGTH, NAME_TOO_LONG),
   email: emailSchema,
-  password: z.string().min(MIN_PASSWORD_LENGTH, AUTH_VALIDATION.PASSWORD_TOO_SHORT),
+  password: newPasswordSchema,
 });
 
 export const loginSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1, AUTH_VALIDATION.PASSWORD_REQUIRED),
+  password: existingPasswordSchema,
 });
 
 export const loginOtpSchema = z.object({
@@ -31,9 +42,9 @@ export const passwordResetRequestSchema = z.object({
 export const passwordResetSchema = z.object({
   email: emailSchema,
   otp: z.string().trim().regex(/^\d{6}$/, AUTH_VALIDATION.OTP_FORMAT),
-  password: z.string().min(MIN_PASSWORD_LENGTH, AUTH_VALIDATION.PASSWORD_TOO_SHORT),
+  password: newPasswordSchema,
 });
 
 export const deleteAccountSchema = z.object({
-  password: z.string().min(1, AUTH_VALIDATION.PASSWORD_REQUIRED),
+  password: existingPasswordSchema,
 });

@@ -190,13 +190,20 @@ test("account deletion requires the current password", async () => {
       headers: jsonAuth(token),
       body: JSON.stringify({ password: "WrongPassword" }),
     });
+    const session = await fetch(`${server.baseUrl}/api/auth/me`, {
+      headers: jsonAuth(token),
+    });
     const deleted = await fetch(`${server.baseUrl}/api/auth/me`, {
       method: "DELETE",
       headers: jsonAuth(token),
       body: JSON.stringify({ password }),
     });
     assert.equal(missingPassword.status, 400);
-    assert.equal(wrongPassword.status, 401);
+    assert.equal(wrongPassword.status, 400);
+    assert.deepEqual(await wrongPassword.json(), {
+      error: { code: "INCORRECT_PASSWORD", message: "Incorrect password" },
+    });
+    assert.equal(session.status, 200);
     assert.equal(deleted.status, 204);
   } finally {
     await server.close();

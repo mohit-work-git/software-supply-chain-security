@@ -32,8 +32,6 @@ export function Inbox() {
     return <PageLoading />;
   }
 
-  const total = Math.max(data.alerts.total, data.approvals.total);
-
   return (
     <div className={inboxStyles.page}>
       <PageHeader title={INBOX_STRINGS.title} description={INBOX_STRINGS.description} />
@@ -69,6 +67,12 @@ export function Inbox() {
             </article>
           ))
         )}
+        <PaginationBar
+          page={data.alerts.page}
+          limit={data.alerts.limit}
+          total={data.alerts.total}
+          onPageChange={inbox.setAlertsPage}
+        />
       </section>
       <section className={inboxStyles.section}>
         <h2 className="text-lg font-semibold">{INBOX_STRINGS.approvals}</h2>
@@ -105,13 +109,13 @@ export function Inbox() {
             </article>
           ))
         )}
+        <PaginationBar
+          page={data.approvals.page}
+          limit={data.approvals.limit}
+          total={data.approvals.total}
+          onPageChange={inbox.setApprovalsPage}
+        />
       </section>
-      <PaginationBar
-        page={data.alerts.page}
-        limit={data.alerts.limit}
-        total={total}
-        onPageChange={inbox.setPage}
-      />
     </div>
   );
 }

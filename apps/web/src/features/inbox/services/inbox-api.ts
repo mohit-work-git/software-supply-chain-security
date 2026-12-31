@@ -1,5 +1,5 @@
 import { LONG_REQUEST_TIMEOUT_MS } from "@/app/config/constants";
-import { withPagination } from "@/lib/pagination-query";
+import { DEFAULT_PAGE_LIMIT } from "@/app/config/constants";
 import { apiRequest } from "@/services/api/api-client";
 import { packageChangeApprovalSchema } from "@/features/projects/schemas/project-response-schemas";
 import {
@@ -8,8 +8,18 @@ import {
   notificationInboxSchema,
 } from "../schemas/inbox-response-schemas";
 
-export function listNotifications(page: number) {
-  return apiRequest(withPagination("/api/notifications", page), notificationInboxSchema);
+export type InboxPages = {
+  alertsPage: number;
+  approvalsPage: number;
+};
+
+export function listNotifications(pages: InboxPages) {
+  const search = new URLSearchParams({
+    alertsPage: String(pages.alertsPage),
+    approvalsPage: String(pages.approvalsPage),
+    limit: String(DEFAULT_PAGE_LIMIT),
+  });
+  return apiRequest(`/api/notifications?${search.toString()}`, notificationInboxSchema);
 }
 
 export function markAlertRead(alertId: string) {

@@ -5,6 +5,9 @@ import type { JobController } from "./job-controller.js";
 
 export function createJobRouter(controller: JobController) {
   const router = Router();
-  router.get(JOB_ROUTES.RESCAN, asyncHandler(controller.rescan));
+  const rescan = asyncHandler(controller.rescan);
+  // Vercel Cron invokes scheduled jobs with GET.
+  router.get(JOB_ROUTES.RESCAN, rescan);
+  router.post(JOB_ROUTES.RESCAN, rescan);
   return router;
 }

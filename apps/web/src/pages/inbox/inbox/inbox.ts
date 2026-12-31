@@ -14,11 +14,14 @@ import { readUserFacingError } from "@/services/api/user-facing-error";
 export function useInbox() {
   const queryClient = useQueryClient();
   const { user } = useSession();
-  const [page, setPage] = useState(DEFAULT_PAGE);
+  const [pages, setPages] = useState({
+    alertsPage: DEFAULT_PAGE,
+    approvalsPage: DEFAULT_PAGE,
+  });
   const [actionError, setActionError] = useState<string | null>(null);
   const inboxQuery = useQuery({
-    queryKey: queryKeys.notifications(page),
-    queryFn: () => listNotifications(page),
+    queryKey: [...queryKeys.notifications(pages.alertsPage), pages.approvalsPage],
+    queryFn: () => listNotifications(pages),
   });
 
   async function refreshInbox() {
@@ -49,8 +52,9 @@ export function useInbox() {
   }
 
   return {
-    page,
-    setPage,
+    setAlertsPage: (alertsPage: number) => setPages((current) => ({ ...current, alertsPage })),
+    setApprovalsPage: (approvalsPage: number) =>
+      setPages((current) => ({ ...current, approvalsPage })),
     currentUserId: user?.id ?? "",
     inboxQuery,
     actionError,

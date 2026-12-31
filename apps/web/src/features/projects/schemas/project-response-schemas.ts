@@ -113,6 +113,15 @@ export const findingSchema = z.object({
   lastSeen: z.string(),
 });
 
+export const findingExplanationSchema = z.object({
+  description: z.string(),
+  impact: z.string(),
+  remediation: z.string(),
+  codeExample: z.string(),
+  model: z.string(),
+  generatedAt: z.string(),
+});
+
 export const paginatedFindingsSchema = paginated(findingSchema);
 
 export const auditLogSchema = z.object({

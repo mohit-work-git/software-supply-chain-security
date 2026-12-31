@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { readPaginationQuery } from "../../http/pagination.js";
+import { notificationQuerySchema } from "./notification-service.js";
 import { readUserId } from "../../middleware/require-auth.js";
 import type { NotificationInboxService } from "./notification-service.js";
 
@@ -10,7 +10,7 @@ export class NotificationController {
     response.json(
       await this.notificationService.listForUser(
         readUserId(request),
-        readPaginationQuery(response.locals.validatedQuery),
+        notificationQuerySchema.parse(response.locals.validatedQuery ?? {}),
       ),
     );
   };

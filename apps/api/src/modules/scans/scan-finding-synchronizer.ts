@@ -170,7 +170,7 @@ function recordSeenFinding(input: {
     });
     return;
   }
-  if (existing.status === FindingStatus.RESOLVED) {
+  if (existing.status === FindingStatus.RESOLVED || existing.status === FindingStatus.FIXED) {
     input.plan.reopen.push({ findingId: existing.id, osvId: input.osvId });
     return;
   }

@@ -33,14 +33,24 @@ test("cron rescan requires the secret and skips archived projects", async () => 
     ).json()) as { items: unknown[] };
     assert.ok(scansAfter.items.length >= 1);
 
-    await fetch(`${server.baseUrl}/api/projects/${project.id}/archive`, {
+    const archived = await fetch(`${server.baseUrl}/api/projects/${project.id}/archive`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
     });
-    const scansBeforeSkip = scansAfter.items.length;
-    await fetch(`${server.baseUrl}/api/jobs/rescan`, {
+    assert.equal(archived.status, 200);
+    const scansAfterArchive = (await (
+      await fetch(`${server.baseUrl}/api/projects/${project.id}/scans`, {
+        headers: { authorization: `Bearer ${token}` },
+      })
+    ).json()) as { items: unknown[] };
+    const scansBeforeSkip = scansAfterArchive.items.length;
+    const unauthorizedPost = await fetch(`${server.baseUrl}/api/jobs/rescan`, { method: "POST" });
+    assert.equal(unauthorizedPost.status, 401);
+    const authorizedPost = await fetch(`${server.baseUrl}/api/jobs/rescan`, {
+      method: "POST",
       headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
     });
+    assert.equal(authorizedPost.status, 200);
     const scansAfterSkip = (await (
       await fetch(`${server.baseUrl}/api/projects/${project.id}/scans`, {
         headers: { authorization: `Bearer ${token}` },

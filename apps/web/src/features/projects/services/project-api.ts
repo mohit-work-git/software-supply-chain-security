@@ -1,6 +1,7 @@
 import type {
   ContributorPackagePermission,
   CreateProjectRequestDto,
+  UpdateFindingRequestDto,
   UpdateProjectRequestDto,
 } from "@sscs/shared";
 import { LONG_REQUEST_TIMEOUT_MS, MAX_PAGE_LIMIT } from "@/app/config/constants";
@@ -8,6 +9,7 @@ import { withPagination } from "@/lib/pagination-query";
 import { apiRequest, apiRequestEmpty } from "@/services/api/api-client";
 import {
   emailedInviteSchema,
+  findingExplanationSchema,
   findingSchema,
   importProjectResponseSchema,
   inviteKeySchema,
@@ -168,9 +170,16 @@ export function listFindings(projectId: string, query: FindingListQuery) {
   );
 }
 
-export function updateFinding(findingId: string, status: "IGNORED" | "FIXED") {
+export function updateFinding(findingId: string, status: UpdateFindingRequestDto["status"]) {
   return apiRequest(`/api/findings/${findingId}`, findingSchema, {
     method: "PATCH",
     body: { status },
+  });
+}
+
+export function explainFinding(findingId: string) {
+  return apiRequest(`/api/findings/${findingId}/explain`, findingExplanationSchema, {
+    method: "POST",
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 }

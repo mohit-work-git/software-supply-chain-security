@@ -22,6 +22,7 @@ import {
   PACKAGE_CHANGE_STATUS,
 } from "../dependencies/dependency-constants.js";
 import type { DependencyIngestionService } from "../dependencies/ingestion-service.js";
+import { readValidatedManifest } from "../dependencies/lockfile-graph.js";
 import type { ProjectAccessService } from "../projects/project-access.js";
 import type { VulnerabilityScanService } from "../scans/scan-service.js";
 
@@ -176,6 +177,7 @@ export class PackageChangeService {
     ownerId: string;
     change: ManifestChange;
   }) {
+    readValidatedManifest(input.change.packageJson, input.change.packageLock);
     const created = await this.deps.packageChanges.create({
       projectId: input.projectId,
       requesterId: input.userId,
@@ -209,6 +211,7 @@ export class PackageChangeService {
 
     const request = requestLookup.record;
     if (request.project.ownerId !== ownerId) {
+      await this.deps.projectAccess.requireMember(request.projectId, ownerId);
       throw new ForbiddenError(ERROR_MESSAGES.APPROVAL_OWNER_ONLY);
     }
     if (request.status !== ApprovalStatus.PENDING) {
