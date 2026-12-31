@@ -1,4 +1,4 @@
-import { ResolutionStatus } from "@sscs/shared";
+import { FindingStatus, ResolutionStatus } from "@sscs/shared";
 import type { DatabaseClient } from "../db/prisma.js";
 import type { Page, PageSlice } from "../http/pagination.js";
 import type { DependencyRecord, ResolvedDependencyRecord } from "./records.js";
@@ -37,6 +37,8 @@ export class PrismaDependencyRepository implements DependencyRepository {
     const updated = await this.prisma.dependency.update({
       where: { id: dependencyId },
       data: {
+        installPath: dependency.installPath,
+        scope: dependency.scope,
         declaredRange: dependency.declaredRange,
         resolvedVersion: dependency.resolvedVersion,
         source: dependency.source,
@@ -55,6 +57,13 @@ export class PrismaDependencyRepository implements DependencyRepository {
         ...(currentIds.length > 0 ? { id: { notIn: currentIds } } : {}),
       },
       data: { isCurrent: false },
+    });
+    await this.prisma.finding.updateMany({
+      where: {
+        dependency: { projectId, isCurrent: false },
+        status: { not: FindingStatus.RESOLVED },
+      },
+      data: { status: FindingStatus.RESOLVED },
     });
   }
 

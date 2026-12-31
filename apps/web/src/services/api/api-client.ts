@@ -17,6 +17,7 @@ export type ApiRequestOptions = {
   body?: unknown;
   authenticate?: boolean;
   signal?: AbortSignal;
+  timeoutMs?: number;
 };
 
 export async function apiRequest<T>(
@@ -52,7 +53,7 @@ export async function apiRequestEmpty(
 }
 
 async function sendRequest(path: string, options: ApiRequestOptions): Promise<Response> {
-  const timeoutSignal = AbortSignal.timeout(env.apiTimeoutMs);
+  const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? env.apiTimeoutMs);
   const signal = options.signal
     ? AbortSignal.any([options.signal, timeoutSignal])
     : timeoutSignal;

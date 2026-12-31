@@ -1,6 +1,6 @@
 export const ACCOUNT_STRINGS = {
   title: "Account",
-  description: "Project monitoring will appear here after the dashboard is added.",
+  description: "Manage your profile, sign out, or delete this account.",
   profile: "Profile",
   deleteAccount: "Delete account",
   deleteHint: "This permanently deletes your account and every project you own.",

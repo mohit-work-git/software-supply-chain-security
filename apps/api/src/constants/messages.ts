@@ -45,6 +45,12 @@ export const ERROR_MESSAGES = {
   OSV_QUERYBATCH_RESULT_INVALID: "OSV querybatch result is invalid",
   OSV_VULNERABILITY_ENTRY_INVALID: "OSV vulnerability entry is invalid",
   MANIFEST_TOO_LARGE: "Manifest has too many packages",
+  EMPTY_PACKAGE_NAME: "Dependency package name cannot be empty",
+  CONFLICTING_DEPENDENCY_RANGES: "Production and development dependencies declare different versions",
+  INVALID_JSON: "Request body contains invalid JSON",
+  REQUEST_BODY_TOO_LARGE: "Request body is too large",
+  UNSUPPORTED_BODY_ENCODING: "Request body encoding is not supported",
+  INCORRECT_PASSWORD: "Incorrect password",
   REGISTRY_PAYLOAD_INVALID: "npm registry returned an invalid payload",
 } as const;
 

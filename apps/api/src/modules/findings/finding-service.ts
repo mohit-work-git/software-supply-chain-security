@@ -1,4 +1,4 @@
-import { AuditAction, FindingStatus, MemberRole } from "@sscs/shared";
+import { AuditAction, FindingStatus, MemberRole, type UpdateFindingRequestDto } from "@sscs/shared";
 import { ERROR_MESSAGES } from "../../constants/index.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../errors/app-error.js";
 import {
@@ -10,6 +10,12 @@ import type { FindingRepository } from "../../repositories/finding-repository.js
 import type { FindingDetails, FindingListFilters } from "../../repositories/records.js";
 import type { AuditService } from "../audit/audit-service.js";
 import type { ProjectAccessService } from "../projects/project-access.js";
+
+const FINDING_AUDIT_ACTIONS = {
+  OPEN: AuditAction.FINDING_REOPENED,
+  IGNORED: AuditAction.FINDING_IGNORED,
+  FIXED: AuditAction.FINDING_FIXED,
+} as const;
 
 export class FindingService {
   constructor(
@@ -36,7 +42,7 @@ export class FindingService {
     );
   }
 
-  async updateStatus(findingId: string, userId: string, status: "IGNORED" | "FIXED") {
+  async updateStatus(findingId: string, userId: string, status: UpdateFindingRequestDto["status"]) {
     const finding = await this.requireFinding(findingId);
     const access = await this.projectAccess.requireWritableMember(
       finding.dependency.projectId,
@@ -54,7 +60,7 @@ export class FindingService {
     await this.auditService.record(
       finding.dependency.projectId,
       userId,
-      status === FindingStatus.IGNORED ? AuditAction.FINDING_IGNORED : AuditAction.FINDING_FIXED,
+      FINDING_AUDIT_ACTIONS[status],
     );
     return this.toFindingDto(updated);
   }

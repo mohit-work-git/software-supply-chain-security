@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { config, parse } from "dotenv";
 import { z } from "zod";
+import { DEFAULT_GEMINI_MODEL, GEMINI_MODEL_PATTERN } from "../adapters/gemini/gemini-constants.js";
 import {
   DEFAULT_BCRYPT_ROUNDS,
   DEFAULT_CORS_ORIGIN,
@@ -47,6 +48,8 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional().default(""),
   SMTP_FROM: z.string().optional().default(""),
   CRON_SECRET: z.string().optional().default(""),
+  GEMINI_API_KEY: z.string().trim().optional().default(""),
+  GEMINI_MODEL: z.string().trim().regex(GEMINI_MODEL_PATTERN).default(DEFAULT_GEMINI_MODEL),
 });
 
 export type Env = {
@@ -67,6 +70,8 @@ export type Env = {
   smtpPass: string;
   smtpFrom: string;
   cronSecret: string;
+  geminiApiKey: string;
+  geminiModel: string;
 };
 
 export function fillBlankEnvFromFileValues(
@@ -118,6 +123,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     smtpPass: parsed.data.SMTP_PASS,
     smtpFrom: parsed.data.SMTP_FROM,
     cronSecret: parsed.data.CRON_SECRET,
+    geminiApiKey: parsed.data.GEMINI_API_KEY,
+    geminiModel: parsed.data.GEMINI_MODEL,
   };
 }
 

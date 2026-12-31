@@ -8,11 +8,13 @@ import { validateBody, validateParams } from "../../middleware/validate.js";
 import type { UserRepository } from "../../repositories/user-repository.js";
 import { updateFindingSchema } from "../dependencies/dependency-schemas.js";
 import type { FindingController } from "./finding-controller.js";
+import type { FindingExplanationController } from "./finding-explanation-controller.js";
 
 export type FindingRouteDependencies = {
   tokenService: TokenService;
   users: UserRepository;
   controller: FindingController;
+  explanationController: FindingExplanationController;
 };
 
 export function createFindingRouter(deps: FindingRouteDependencies) {
@@ -25,6 +27,13 @@ export function createFindingRouter(deps: FindingRouteDependencies) {
     validateParams(findingIdParamsSchema),
     validateBody(updateFindingSchema),
     asyncHandler(deps.controller.updateStatus),
+  );
+
+  router.post(
+    FINDING_ROUTES.EXPLAIN,
+    auth,
+    validateParams(findingIdParamsSchema),
+    asyncHandler(deps.explanationController.explain),
   );
 
   return router;

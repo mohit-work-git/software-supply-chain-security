@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { SessionLoading } from "@/features/authentication/components/session-loading";
@@ -28,7 +29,6 @@ export function Account() {
         <h1 className={accountStyles.title}>{ACCOUNT_STRINGS.title}</h1>
         <p className={accountStyles.description}>{ACCOUNT_STRINGS.description}</p>
       </div>
-      {account.formError ? <Alert tone="danger">{account.formError}</Alert> : null}
       <Card>
         <h2 className={accountStyles.sectionTitle}>{ACCOUNT_STRINGS.profile}</h2>
         <dl className={accountStyles.profileList}>
@@ -57,18 +57,16 @@ export function Account() {
           )}
         </Button>
       </Card>
-      <Card>
-        <h2 className={accountStyles.sectionTitle}>{ACCOUNT_STRINGS.deleteAccount}</h2>
-        <p className={accountStyles.deleteHint}>{ACCOUNT_STRINGS.deleteHint}</p>
-        <Button
-          className={accountStyles.deleteAction}
-          variant="danger"
-          onClick={() => account.setIsDeleteOpen(true)}
-        >
-          {ACCOUNT_STRINGS.deleteAccount}
-        </Button>
-      </Card>
       <Dialog open={account.isDeleteOpen} onOpenChange={account.setIsDeleteOpen}>
+        <Card>
+          <h2 className={accountStyles.sectionTitle}>{ACCOUNT_STRINGS.deleteAccount}</h2>
+          <p className={accountStyles.deleteHint}>{ACCOUNT_STRINGS.deleteHint}</p>
+          <DialogTrigger asChild>
+            <Button className={accountStyles.deleteAction} variant="danger">
+              {ACCOUNT_STRINGS.deleteAccount}
+            </Button>
+          </DialogTrigger>
+        </Card>
         <DialogContent>
           <DialogTitle>{ACCOUNT_STRINGS.deleteTitle}</DialogTitle>
           <DialogDescription>{ACCOUNT_STRINGS.deleteDescription}</DialogDescription>
@@ -77,6 +75,7 @@ export function Account() {
             onSubmit={account.deleteForm.handleSubmit(account.confirmDelete)}
             noValidate
           >
+            {account.formError ? <Alert tone="danger">{account.formError}</Alert> : null}
             <PasswordField
               id="delete-password"
               label={FIELD_STRINGS.password}

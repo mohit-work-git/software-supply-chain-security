@@ -1,6 +1,7 @@
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { createApp, type AppOverrides } from "../../src/app.js";
+import { DisabledVulnerabilityExplainer } from "../../src/adapters/gemini/vulnerability-explainer.js";
 import { CapturingEmailNotificationService } from "./capturing-email-notification-service.js";
 import { FakePackageRegistry, FakeVulnerabilitySource } from "./in-memory-registry-and-osv.js";
 
@@ -17,6 +18,8 @@ export async function startTestServer(overrides: AppOverrides = {}): Promise<{
     emailNotificationService: emails,
     packageRegistry: overrides.packageRegistry ?? new FakePackageRegistry(),
     vulnerabilitySource: overrides.vulnerabilitySource ?? new FakeVulnerabilitySource(),
+    vulnerabilityExplainer:
+      overrides.vulnerabilityExplainer ?? new DisabledVulnerabilityExplainer(),
   });
   const server: Server = app.listen(0);
   const address = server.address() as AddressInfo;

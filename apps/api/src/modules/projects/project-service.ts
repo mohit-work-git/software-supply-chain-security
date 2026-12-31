@@ -67,6 +67,13 @@ export class ProjectService {
 
   async rename(projectId: string, userId: string, name: string) {
     await this.deps.projectAccess.requireWritableOwner(projectId, userId);
+    const current = await this.deps.projects.findById(projectId);
+    if (!current.found) {
+      throw new NotFoundError(ERROR_MESSAGES.PROJECT_NOT_FOUND);
+    }
+    if (current.record.name === name) {
+      return this.toProjectDto(current.record);
+    }
     const renamed = await this.deps.projects.rename(projectId, name);
     await this.deps.auditService.record(projectId, userId, AuditAction.PROJECT_RENAMED);
     return this.toProjectDto(renamed);
@@ -78,18 +85,7 @@ export class ProjectService {
     if (!contributorLookup.found) {
       throw new NotFoundError(ERROR_MESSAGES.CONTRIBUTOR_NOT_FOUND);
     }
-
-    const contributor = contributorLookup.record;
-    if (contributor.id === ownerId) {
-      throw new ForbiddenError(ERROR_MESSAGES.OWNER_ALREADY_MEMBER);
-    }
-
-    const existingMembership = await this.deps.projects.findMembership(projectId, contributor.id);
-    if (existingMembership.found) {
-      throw new ConflictError(ERROR_MESSAGES.CONTRIBUTOR_ALREADY_MEMBER);
-    }
-
-    return this.emailInviteKey(projectId, ownerId, contributor.email);
+    return this.emailInviteKey(projectId, ownerId, contributorLookup.record.email);
   }
 
   async listContributors(projectId: string, userId: string, query: PaginationQuery) {
@@ -111,7 +107,7 @@ export class ProjectService {
   }
 
   async getInviteKey(projectId: string, ownerId: string) {
-    const access = await this.deps.projectAccess.requireOwner(projectId, ownerId);
+    const access = await this.deps.projectAccess.requireWritableOwner(projectId, ownerId);
     const invite = await this.ensureInviteKey(projectId);
     return {
       projectId,
@@ -135,11 +131,14 @@ export class ProjectService {
 
   async emailInviteKey(projectId: string, ownerId: string, email: string) {
     const access = await this.deps.projectAccess.requireWritableOwner(projectId, ownerId);
+    await this.assertCanInvite(projectId, ownerId, email);
     const invite = await this.ensureInviteKey(projectId);
+    const expiresAt = invite.expiresAt.toISOString();
     await this.deps.emailNotificationService.send({
       toEmail: email,
       title: PROJECT_EMAIL.inviteTitle(access.name),
-      body: PROJECT_EMAIL.inviteBody(access.name, invite.inviteKey, invite.expiresAt.toISOString()),
+      body: PROJECT_EMAIL.inviteBody(access.name, invite.inviteKey, expiresAt),
+      html: PROJECT_EMAIL.inviteHtml(access.name, invite.inviteKey, expiresAt),
     });
     await this.deps.auditService.record(projectId, ownerId, AuditAction.CONTRIBUTOR_INVITED);
     return {
@@ -166,12 +165,12 @@ export class ProjectService {
       throw new NotFoundError(ERROR_MESSAGES.INVALID_INVITE_KEY);
     }
 
+    if (project.ownerId === userId) {
+      throw new ForbiddenError(ERROR_MESSAGES.OWNER_ALREADY_MEMBER);
+    }
     const membership = await this.deps.projects.findMembership(project.id, userId);
     if (membership.found) {
       throw new ConflictError(ERROR_MESSAGES.ALREADY_MEMBER);
-    }
-    if (project.ownerId === userId) {
-      throw new ForbiddenError(ERROR_MESSAGES.OWNER_ALREADY_MEMBER);
     }
 
     await this.deps.projects.upsertContributor(project.id, userId);
@@ -193,6 +192,21 @@ export class ProjectService {
   async listAuditLogs(projectId: string, userId: string, query: PaginationQuery) {
     await this.deps.projectAccess.requireMember(projectId, userId);
     return this.deps.auditService.listForProject(projectId, query);
+  }
+
+  private async assertCanInvite(projectId: string, ownerId: string, email: string): Promise<void> {
+    const userLookup = await this.deps.users.findByEmail(email);
+    if (!userLookup.found) {
+      return;
+    }
+    const userId = userLookup.record.id;
+    if (userId === ownerId) {
+      throw new ForbiddenError(ERROR_MESSAGES.OWNER_ALREADY_MEMBER);
+    }
+    const membership = await this.deps.projects.findMembership(projectId, userId);
+    if (membership.found) {
+      throw new ConflictError(ERROR_MESSAGES.CONTRIBUTOR_ALREADY_MEMBER);
+    }
   }
 
   private async ensureInviteKey(projectId: string) {

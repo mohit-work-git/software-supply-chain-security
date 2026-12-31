@@ -17,7 +17,7 @@ describe("login page", () => {
 
     await user.click(await screen.findByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByText("Email is invalid")).toBeInTheDocument();
+    expect(await screen.findByText("Email is required")).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
