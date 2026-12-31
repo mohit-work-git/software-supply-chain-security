@@ -19,6 +19,13 @@ export class ValidationError extends AppError {
   }
 }
 
+export class IncorrectPasswordError extends AppError {
+  constructor() {
+    super(400, ERROR_CODES.INCORRECT_PASSWORD, ERROR_MESSAGES.INCORRECT_PASSWORD);
+    this.name = "IncorrectPasswordError";
+  }
+}
+
 export class UnauthorizedError extends AppError {
   constructor(message: string = ERROR_MESSAGES.AUTHENTICATION_REQUIRED) {
     super(401, ERROR_CODES.UNAUTHORIZED, message);
@@ -51,6 +58,18 @@ export class EmailDeliveryError extends AppError {
   constructor(message: string = ERROR_MESSAGES.EMAIL_DELIVERY_FAILED) {
     super(502, ERROR_CODES.EMAIL_DELIVERY_FAILED, message);
     this.name = "EmailDeliveryError";
+  }
+}
+
+const BAD_GATEWAY_STATUS = 502;
+
+export class AiExplanationError extends AppError {
+  constructor(message: string, options?: ErrorOptions) {
+    super(BAD_GATEWAY_STATUS, ERROR_CODES.AI_EXPLANATION_FAILED, message);
+    this.name = "AiExplanationError";
+    if (options?.cause !== undefined) {
+      this.cause = options.cause;
+    }
   }
 }
 

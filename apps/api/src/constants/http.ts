@@ -42,6 +42,7 @@ export const PROJECT_ROUTES = {
 
 export const FINDING_ROUTES = {
   BY_ID: "/:findingId",
+  EXPLAIN: "/:findingId/explain",
 } as const;
 
 export const ALERT_ROUTES = {

@@ -6,8 +6,10 @@ API that imports a project’s npm dependencies from `package.json`, resolves ex
 
 - Turborepo + npm workspaces
 - `apps/api` — Node.js 22, TypeScript, Express, Prisma, PostgreSQL
-- `apps/web` — React stub from the initial setup
+- `apps/web` — React frontend
 - `packages/shared` — DTOs and enums used by the API
+
+Architecture, stack choices, AI steering, and the initial setup prompt are in [`docs/architecture-and-design-decisions.md`](docs/architecture-and-design-decisions.md).
 
 ## Prerequisites
 
@@ -40,9 +42,16 @@ Edit `apps/api/.env` and set `JWT_SECRET` and `INVITE_SECRET` to long random val
 ./scripts/dev-api.sh
 ```
 
+To run the web app in a second terminal:
+
+```bash
+npm run dev --workspace=@sscs/web
+```
+
 | Service | URL |
 |---------|-----|
 | API health | http://localhost:3001/api/health |
+| Web app | http://localhost:5173 |
 
 Auth emails a 6-digit OTP for registration, login, and password reset. When SMTP is unset, the API logs the message so local OTP flows still work.
 
@@ -63,9 +72,11 @@ npm run lint --workspace=@sscs/api
 | `JWT_SECRET` | Signing key for access tokens |
 | `INVITE_SECRET` | HMAC and encryption key for invite keys |
 | `CORS_ORIGIN` | Allowed browser origin |
-| `CRON_SECRET` | Bearer secret for `GET /api/jobs/rescan` |
+| `CRON_SECRET` | Bearer secret for `GET` and `POST` `/api/jobs/rescan` |
 | `OSV_BASE_URL` | OSV API base URL |
 | `NPM_REGISTRY_URL` | npm registry base URL |
+| `GEMINI_API_KEY` | Optional server-side key for on-demand AI vulnerability explanations |
+| `GEMINI_MODEL` | Gemini model used for explanations (default `gemini-3.5-flash-lite`) |
 | `SMTP_*` | Optional mail delivery |
 | `DEFAULT_RESCAN_INTERVAL_HOURS` | Local scheduled rescan interval |
 
@@ -106,19 +117,25 @@ npm run lint --workspace=@sscs/api
 | GET | `/api/projects/:projectId/findings` |
 | GET | `/api/projects/:projectId/audit-logs` |
 | PATCH | `/api/findings/:findingId` |
+| POST | `/api/findings/:findingId/explain` |
 | GET | `/api/notifications` |
 | POST | `/api/approvals/:approvalId/approve` |
 | POST | `/api/approvals/:approvalId/reject` |
 | GET | `/api/alerts` |
 | POST | `/api/alerts/:alertId/read` |
 | GET | `/api/jobs/rescan` |
+| POST | `/api/jobs/rescan` |
 
-Collection routes accept `page` (default 1) and `limit` (default 50, max 100) and return `{ items, page, limit, total }`. `GET /api/notifications` paginates `alerts` and `approvals` independently with the same query.
+Collection routes accept `page` (default 1) and `limit` (default 50, max 100) and return `{ items, page, limit, total }`. `GET /api/notifications` accepts `alertsPage` and `approvalsPage` to paginate each list separately; both default to `page`.
 
 Invite keys are stored as lookup hashes. The owner can still read the current key because it is encrypted at rest with `INVITE_SECRET`. Rotating `INVITE_SECRET` invalidates existing invite lookup and decryption. `POST /api/projects/:projectId/contributors` emails the current invite key; membership is created only after the invitee joins with that key.
 
+Importing a manifest under an existing project name returns 409 Conflict and leaves that project unchanged. Use `PUT /api/projects/:projectId/manifest` to update an existing project's dependencies. A new project and its dependencies are saved together.
+
 When a lockfile is imported, every `packages` entry under `node_modules` is stored, including nested installs, up to 500 packages. Scans query those resolved versions, not only direct `package.json` dependencies.
 
-`DELETE /api/auth/me` requires `{ "password": "..." }`.
+`DELETE /api/auth/me` requires `{ "password": "..." }`. An incorrect password returns 400 and keeps the user signed in.
+
+User and project names can contain up to 100 characters. Passwords can contain up to 72 UTF-8 bytes.
 
 The OpenAPI contract lives in [`apps/api/src/openapi/openapi.yaml`](apps/api/src/openapi/openapi.yaml).

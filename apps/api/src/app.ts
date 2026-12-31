@@ -9,7 +9,7 @@ import type { IPackageRegistry } from "./adapters/npm-registry/package-registry.
 import { OsvVulnerabilitySource } from "./adapters/osv/osv-vulnerability-source.js";
 import type { IVulnerabilitySource } from "./adapters/osv/vulnerability-source.js";
 import { env } from "./config/env.js";
-import { API_PATHS, JSON_BODY_LIMIT } from "./constants/index.js";
+import { AI_RATE_LIMIT_MAX, AI_RATE_LIMIT_WINDOW_MS, API_PATHS, JSON_BODY_LIMIT } from "./constants/index.js";
 import { InviteKeyMigrator } from "./crypto/invite-key-migrator.js";
 import { InviteKeyProtector, LegacyJwtInviteKeyProtector } from "./crypto/invite-key-protector.js";
 import { PasswordHasher } from "./crypto/password-hasher.js";
@@ -34,6 +34,15 @@ import { PasswordResetService } from "./modules/auth/password-reset-service.js";
 import { RegistrationService } from "./modules/auth/registration-service.js";
 import { DependencyIngestionService } from "./modules/dependencies/ingestion-service.js";
 import { VersionResolutionService } from "./modules/dependencies/version-resolution-service.js";
+import { GeminiVulnerabilityExplainer } from "./adapters/gemini/gemini-vulnerability-explainer.js";
+import {
+  DisabledVulnerabilityExplainer,
+  type IVulnerabilityExplainer,
+} from "./adapters/gemini/vulnerability-explainer.js";
+import { createMemoryRateLimiter } from "./middleware/rate-limit.js";
+import { FindingExplanationController } from "./modules/findings/finding-explanation-controller.js";
+import { FindingExplanationService } from "./modules/findings/finding-explanation-service.js";
+import { PrismaFindingExplanationRepository } from "./repositories/finding-explanation-repository.js";
 import { FindingController } from "./modules/findings/finding-controller.js";
 import { createFindingRouter } from "./modules/findings/finding-routes.js";
 import { FindingService } from "./modules/findings/finding-service.js";
@@ -55,6 +64,7 @@ export type AppOverrides = {
   emailNotificationService?: INotificationService;
   vulnerabilitySource?: IVulnerabilitySource;
   packageRegistry?: IPackageRegistry;
+  vulnerabilityExplainer?: IVulnerabilityExplainer;
 };
 
 export function createApp(overrides: AppOverrides = {}) {
@@ -89,7 +99,6 @@ export function createApp(overrides: AppOverrides = {}) {
     versionResolution,
     scanService,
     alertService,
-    auditService,
   });
   const packageChangeService = new PackageChangeService({
     prisma,
@@ -102,6 +111,12 @@ export function createApp(overrides: AppOverrides = {}) {
   });
   const notificationService = new NotificationInboxService(alertService, packageChangeService);
   const findingService = new FindingService(repositories.findings, projectAccess, auditService);
+  const explanationService = new FindingExplanationService({
+    findings: new PrismaFindingExplanationRepository(prisma),
+    projectAccess,
+    explainer: overrides.vulnerabilityExplainer ?? createVulnerabilityExplainer(),
+    limiter: createMemoryRateLimiter(AI_RATE_LIMIT_WINDOW_MS, AI_RATE_LIMIT_MAX),
+  });
   const registrationService = new RegistrationService({
     prisma,
     users: repositories.users,
@@ -181,6 +196,7 @@ export function createApp(overrides: AppOverrides = {}) {
       tokenService,
       users: repositories.users,
       controller: new FindingController(findingService),
+      explanationController: new FindingExplanationController(explanationService),
     }),
   );
   app.use(
@@ -212,4 +228,14 @@ export function createApp(overrides: AppOverrides = {}) {
   app.use(errorHandler);
 
   return { app, scanService, projects: repositories.projects, rescanJob, inviteKeyMigrator };
+}
+
+function createVulnerabilityExplainer(): IVulnerabilityExplainer {
+  if (!env.geminiApiKey) {
+    return new DisabledVulnerabilityExplainer();
+  }
+  return new GeminiVulnerabilityExplainer({
+    apiKey: env.geminiApiKey,
+    model: env.geminiModel,
+  });
 }

@@ -29,7 +29,7 @@ export class PrismaPackageChangeRepository implements PackageChangeRepository {
   async listForUser(userId: string, slice: PageSlice): Promise<Page<PackageChangeRecord>> {
     const where = {
       status: ApprovalStatus.PENDING,
-      OR: [{ requesterId: userId }, { project: { ownerId: userId } }],
+      project: { ownerId: userId },
     };
     const [requests, total] = await Promise.all([
       this.prisma.packageChangeRequest.findMany({

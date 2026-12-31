@@ -10,7 +10,16 @@ export type ListFindingsQueryDto = {
 };
 
 export type UpdateFindingRequestDto = {
-  status: "IGNORED" | "FIXED";
+  status: "OPEN" | "IGNORED" | "FIXED";
+};
+
+export type FindingExplanationDto = {
+  description: string;
+  impact: string;
+  remediation: string;
+  codeExample: string;
+  model: string;
+  generatedAt: string;
 };
 
 export type FindingDto = {

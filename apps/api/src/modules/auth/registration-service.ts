@@ -29,9 +29,7 @@ export class RegistrationService {
     email: string,
     password: string,
   ): Promise<RegisterChallengeResponseDto> {
-    if (await this.emailAlreadyRegistered(email, password)) {
-      return this.otpChallenge();
-    }
+    await this.rejectRegisteredEmail(email);
 
     if (await this.pendingPasswordMismatch(email, password)) {
       return this.otpChallenge();
@@ -90,21 +88,6 @@ export class RegistrationService {
     return this.otpChallenge();
   }
 
-  private async emailAlreadyRegistered(email: string, password: string): Promise<boolean> {
-    const existing = await this.deps.users.findByEmail(email);
-    if (!existing.found) {
-      return false;
-    }
-
-    await this.deps.passwordHasher.hash(password);
-    await this.deps.emailNotificationService.send({
-      toEmail: email,
-      title: AUTH_EMAIL.ALREADY_REGISTERED_TITLE,
-      body: AUTH_EMAIL.alreadyRegisteredBody,
-    });
-    return true;
-  }
-
   private async pendingPasswordMismatch(email: string, password: string): Promise<boolean> {
     const pendingLookup = await this.deps.pendingRegistrations.findByEmail(email);
     if (!pendingLookup.found || pendingLookup.record.expiresAt <= new Date()) {
@@ -161,6 +144,7 @@ export class RegistrationService {
       toEmail: email,
       title: AUTH_EMAIL.REGISTER_TITLE,
       body: AUTH_EMAIL.registerBody(otp),
+      html: AUTH_EMAIL.registerHtml(otp),
     });
   }
 }

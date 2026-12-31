@@ -4,10 +4,60 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>web</title>
+    <meta
+      name="description"
+      content="Monitor npm dependencies, scan resolved versions against OSV, and review supply-chain findings."
+    />
+    <title>Supply Chain Security</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #eef4f4;
+        color: #12202b;
+        font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      }
+      .boot-loader {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .boot-card {
+        width: min(100% - 2rem, 24rem);
+        border: 1px solid #cfdcda;
+        border-radius: 0.75rem;
+        background: #fff;
+        padding: 1.5rem;
+        text-align: center;
+        box-shadow: 0 12px 32px rgb(15 110 107 / 0.08);
+      }
+      .boot-spinner {
+        width: 1.25rem;
+        height: 1.25rem;
+        margin: 0 auto 0.75rem;
+        border: 2px solid #0f6e6b;
+        border-right-color: transparent;
+        border-radius: 999px;
+        animation: boot-spin 0.8s linear infinite;
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-loader" role="status" aria-live="polite">
+        <div class="boot-card">
+          <div class="boot-spinner" aria-hidden="true"></div>
+          <p>Loading Supply Chain Security</p>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

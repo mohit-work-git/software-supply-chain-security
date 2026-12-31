@@ -18,7 +18,10 @@ import type { AlertService } from "../alerts/alert-service.js";
 import { ALERT_TITLES } from "../dependencies/dependency-constants.js";
 import type { AuditService } from "../audit/audit-service.js";
 import type { ProjectAccessService } from "../projects/project-access.js";
-import { ScanFindingSynchronizer, type PendingScanAlert } from "./scan-finding-synchronizer.js";
+import {
+  ScanFindingSynchronizer,
+  type PendingScanAlert,
+} from "./scan-finding-synchronizer.js";
 
 export type ScanResult = {
   scanId: string;
@@ -41,14 +44,20 @@ export type VulnerabilityScanDependencies = {
 export class VulnerabilityScanService {
   constructor(private readonly deps: VulnerabilityScanDependencies) {}
 
-  async scanProjectForUser(projectId: string, userId: string): Promise<ScanResult> {
+  async scanProjectForUser(
+    projectId: string,
+    userId: string,
+  ): Promise<ScanResult> {
     await this.deps.projectAccess.requireWritableOwner(projectId, userId);
     return this.scanProject(projectId, userId);
   }
 
   async listForUser(projectId: string, userId: string, query: PaginationQuery) {
     await this.deps.projectAccess.requireMember(projectId, userId);
-    const page = await this.deps.scanRuns.listForProject(projectId, toPageSlice(query));
+    const page = await this.deps.scanRuns.listForProject(
+      projectId,
+      toPageSlice(query),
+    );
     return toPaginated(
       {
         items: page.items.map((scan) => ({
@@ -56,7 +65,10 @@ export class VulnerabilityScanService {
           status: scan.status,
           startedAt: scan.startedAt.toISOString(),
           finishedAt: scan.finishedAt?.toISOString() ?? null,
-          error: scan.status === ScanStatus.FAILED ? ERROR_MESSAGES.OSV_SCAN_FAILED : scan.error,
+          error:
+            scan.status === ScanStatus.FAILED
+              ? ERROR_MESSAGES.OSV_SCAN_FAILED
+              : scan.error,
           queried: scan.queried,
           newFindings: scan.newFindings,
         })),
@@ -73,15 +85,32 @@ export class VulnerabilityScanService {
     }
 
     const startedAt = new Date();
-    const dependencies = await this.deps.dependencies.listResolvedCurrent(projectId);
+    const dependencies =
+      await this.deps.dependencies.listResolvedCurrent(projectId);
     const owner = projectLookup.record.owner;
 
     try {
-      const persisted = await this.persistSuccessfulScan(projectId, actorId, dependencies, startedAt);
-      await this.notifyNewFindings(owner, persisted.alerts);
+      const persisted = await this.persistSuccessfulScan(
+        projectId,
+        actorId,
+        dependencies,
+        startedAt,
+      );
+      await this.notifyNewFindings(
+        owner,
+        projectLookup.record.name,
+        dependencies,
+        persisted.alerts,
+      );
       return persisted.result;
     } catch (error) {
-      return this.recordFailedScan({ projectId, actorId, owner, startedAt, error });
+      return this.recordFailedScan({
+        projectId,
+        actorId,
+        owner,
+        startedAt,
+        error,
+      });
     }
   }
 
@@ -118,7 +147,11 @@ export class VulnerabilityScanService {
         queried: dependencies.length,
         newFindings,
       });
-      await repositories.auditLogs.record(projectId, actorId, AuditAction.SCAN_COMPLETED);
+      await repositories.auditLogs.record(
+        projectId,
+        actorId,
+        AuditAction.SCAN_COMPLETED,
+      );
 
       return {
         alerts,
@@ -134,19 +167,31 @@ export class VulnerabilityScanService {
 
   private async notifyNewFindings(
     owner: { id: string; email: string },
+    projectName: string,
+    dependencies: ResolvedDependencyRecord[],
     alerts: PendingScanAlert[],
   ) {
-    for (const alert of alerts) {
-      try {
-        await this.deps.alertService.notifyNewAdvisory({
-          userId: owner.id,
-          email: owner.email,
-          findingId: alert.findingId,
-          title: alert.title,
-        });
-      } catch (error) {
-        logger.error({ err: error, findingId: alert.findingId }, LOG_MESSAGES.SCAN_NOTIFY_FAILED);
-      }
+    if (alerts.length === 0) {
+      return;
+    }
+
+    const dependenciesById = new Map(
+      dependencies.map((dependency) => [dependency.id, dependency]),
+    );
+    try {
+      await this.deps.alertService.notifyScanAdvisories({
+        userId: owner.id,
+        email: owner.email,
+        projectName,
+        findings: alerts.map((alert) =>
+          toDigestFinding(alert, dependenciesById),
+        ),
+      });
+    } catch (error) {
+      logger.error(
+        { err: error, projectName },
+        LOG_MESSAGES.SCAN_NOTIFY_FAILED,
+      );
     }
   }
 
@@ -158,15 +203,24 @@ export class VulnerabilityScanService {
     error: unknown;
   }): Promise<ScanResult> {
     const message =
-      input.error instanceof Error ? input.error.message : ERROR_MESSAGES.OSV_SCAN_FAILED;
-    logger.error({ err: input.error, projectId: input.projectId }, LOG_MESSAGES.SCAN_FAILED);
+      input.error instanceof Error
+        ? input.error.message
+        : ERROR_MESSAGES.OSV_SCAN_FAILED;
+    logger.error(
+      { err: input.error, projectId: input.projectId },
+      LOG_MESSAGES.SCAN_FAILED,
+    );
 
     const scan = await this.deps.scanRuns.recordFailure({
       projectId: input.projectId,
       startedAt: input.startedAt,
       error: message,
     });
-    await this.deps.auditService.record(input.projectId, input.actorId, AuditAction.SCAN_FAILED);
+    await this.deps.auditService.record(
+      input.projectId,
+      input.actorId,
+      AuditAction.SCAN_FAILED,
+    );
     await this.deps.alertService.notifyScanFailed({
       userId: input.owner.id,
       email: input.owner.email,
@@ -180,4 +234,26 @@ export class VulnerabilityScanService {
       newFindings: 0,
     };
   }
+}
+
+function toDigestFinding(
+  alert: PendingScanAlert,
+  dependenciesById: Map<string, ResolvedDependencyRecord>,
+) {
+  const dependency = dependenciesById.get(alert.dependencyId);
+  if (!dependency) {
+    throw new Error(`Scan alert ${alert.findingId} is missing its dependency`);
+  }
+
+  return {
+    findingId: alert.findingId,
+    title: alert.title,
+    osvId: alert.osvId,
+    packageName: dependency.packageName,
+    installedVersion: dependency.resolvedVersion,
+    summary: alert.summary,
+    severity: alert.severity,
+    fixedVersion: alert.fixedVersion,
+    isReturned: alert.isReturned,
+  };
 }

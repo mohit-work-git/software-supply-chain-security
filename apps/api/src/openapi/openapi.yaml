@@ -77,6 +77,31 @@ paths:
                 status: ok
         "401":
           $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Jobs]
+      operationId: triggerRescanActiveProjects
+      summary: Rescan active projects from stored versions
+      description: |
+        Manual callers can trigger this route with `Authorization: Bearer <CRON_SECRET>`.
+        The route returns 401 when the secret is missing or does not match.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Active projects were scanned
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+              example:
+                status: ok
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/auth/register:
     post:
       tags: [Auth]
@@ -84,9 +109,9 @@ paths:
       summary: Start registration and send an email OTP
       description: |
         Stores a pending registration and emails a 6-digit code. The user is
-        created only after `POST /api/auth/register/otp` succeeds. The response
-        is the same when the email is already registered or a pending
-        registration exists for a different password.
+        created only after `POST /api/auth/register/otp` succeeds. An already
+        registered email returns 409. A pending registration with a different
+        password still returns the same OTP challenge.
       security: []
       requestBody:
         required: true
@@ -110,6 +135,8 @@ paths:
                 message: Enter the OTP sent to your email
         "400":
           $ref: "#/components/responses/ValidationError"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/EmailDeliveryFailed"
   /api/auth/register/otp:
@@ -318,7 +345,7 @@ paths:
       tags: [Auth]
       operationId: deleteCurrentUser
       summary: Delete the authenticated account
-      description: Deletes the account and every project it owns. Contributor memberships on other projects are removed. The current password is required.
+      description: Deletes the account and every project it owns. Contributor memberships on other projects are removed. The current password is required. An incorrect password returns 400 with INCORRECT_PASSWORD and keeps the session active.
       requestBody:
         required: true
         content:
@@ -343,6 +370,7 @@ paths:
       tags: [Projects]
       operationId: joinProject
       summary: Join a project with an invite key
+      description: The project owner receives 403. An existing contributor receives 409.
       requestBody:
         required: true
         content:
@@ -362,6 +390,8 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -415,11 +445,16 @@ paths:
       operationId: importProject
       summary: Import package.json and optional package-lock.json
       description: |
-        Creates the project if the owner does not already have one with that name.
+        Creates a new project for the owner.
         Direct dependencies and lockfile graph packages are resolved from the
         lockfile when present, otherwise from the npm registry. Unresolved
         packages are stored and never sent to OSV.
         A scan runs after import.
+        Importing under an existing project name returns 409 Conflict and leaves the project unchanged.
+        Use PUT /api/projects/{projectId}/manifest to update an existing project.
+        A new project and its dependencies are stored in one transaction.
+        A package listed in both dependencies and devDependencies with the same range
+        is stored as a production dependency. Conflicting ranges return 400.
       requestBody:
         required: true
         content:
@@ -458,6 +493,8 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/projects/{projectId}:
     get:
       tags: [Projects]
@@ -480,7 +517,7 @@ paths:
       tags: [Projects]
       operationId: renameProject
       summary: Rename a project
-      description: Only the project owner can rename.
+      description: Only the project owner can rename. Submitting the current name leaves the project and audit log unchanged.
       parameters:
         - $ref: "#/components/parameters/ProjectId"
       requestBody:
@@ -600,7 +637,7 @@ paths:
       tags: [Projects]
       operationId: getProjectInviteKey
       summary: Get the project invite key
-      description: Only the project owner can read the invite key.
+      description: Only the project owner can read the invite key. Archived projects return 403.
       parameters:
         - $ref: "#/components/parameters/ProjectId"
       responses:
@@ -644,6 +681,7 @@ paths:
       summary: Email the project invite key
       description: |
         Only the owner can send the invite. The recipient joins later with the key.
+        Inviting the owner returns 403. Inviting an existing contributor returns 409.
         If SMTP delivery fails outside production, the API logs the email and still
         returns the invite key.
       parameters:
@@ -671,6 +709,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/EmailDeliveryFailed"
   /api/projects/{projectId}/manifest:
@@ -860,8 +900,8 @@ paths:
     patch:
       tags: [Findings]
       operationId: updateFinding
-      summary: Mark a finding ignored or fixed
-      description: Only the project owner can update a finding. RESOLVED is set by the scan when an advisory disappears.
+      summary: Mark a finding open, ignored, or fixed
+      description: Only the project owner can update a finding. OPEN reopens an ignored or fixed finding. RESOLVED is set when an advisory disappears or its dependency is removed. A scan reopens a FIXED or RESOLVED finding if the advisory is present.
       parameters:
         - $ref: "#/components/parameters/FindingId"
       requestBody:
@@ -887,6 +927,50 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/findings/{findingId}/explain:
+    post:
+      tags: [Findings]
+      operationId: explainFinding
+      summary: Explain a vulnerability with AI
+      description: |
+        Available to every project member. Sends the advisory and dependency details to Google Gemini.
+        Successful explanations are cached in the API process for up to 24 hours.
+      parameters:
+        - $ref: "#/components/parameters/FindingId"
+      responses:
+        "200":
+          description: AI-generated explanation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [description, impact, remediation, codeExample, model, generatedAt]
+                properties:
+                  description:
+                    type: string
+                  impact:
+                    type: string
+                  remediation:
+                    type: string
+                  codeExample:
+                    type: string
+                  model:
+                    type: string
+                  generatedAt:
+                    type: string
+                    format: date-time
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          description: Explanation rate limit or Gemini quota reached
+        "502":
+          description: Gemini failed to generate a valid explanation
+        "503":
+          description: AI explanations are not configured
   /api/notifications:
     get:
       tags: [Alerts]
@@ -894,6 +978,18 @@ paths:
       summary: List alerts and pending package-change approvals
       parameters:
         - $ref: "#/components/parameters/Page"
+        - name: alertsPage
+          in: query
+          description: Page of alerts. Defaults to the page parameter.
+          schema:
+            type: integer
+            minimum: 1
+        - name: approvalsPage
+          in: query
+          description: Page of pending approvals. Defaults to the page parameter.
+          schema:
+            type: integer
+            minimum: 1
         - $ref: "#/components/parameters/Limit"
       responses:
         "200":
@@ -908,6 +1004,7 @@ paths:
     post:
       tags: [Alerts]
       operationId: approvePackageChange
+      description: Only the project owner can decide. Contributors receive 403; non-members receive 404.
       summary: Approve a pending package.json change
       parameters:
         - $ref: "#/components/parameters/ApprovalId"
@@ -930,6 +1027,7 @@ paths:
     post:
       tags: [Alerts]
       operationId: rejectPackageChange
+      description: Only the project owner can decide. Contributors receive 403; non-members receive 404.
       summary: Reject a pending package.json change
       parameters:
         - $ref: "#/components/parameters/ApprovalId"
@@ -1143,12 +1241,14 @@ components:
         name:
           type: string
           minLength: 1
+          maxLength: 100
         email:
           type: string
           format: email
         password:
           type: string
           minLength: 8
+          description: At most 72 bytes when encoded as UTF-8.
     MessageResponse:
       type: object
       required: [message]
@@ -1175,6 +1275,7 @@ components:
         password:
           type: string
           minLength: 1
+          description: At most 72 bytes when encoded as UTF-8.
     LoginChallengeResponse:
       type: object
       required: [requiresOtp, message]
@@ -1205,6 +1306,7 @@ components:
         password:
           type: string
           minLength: 8
+          description: At most 72 bytes when encoded as UTF-8.
     LoginOtpRequest:
       type: object
       required: [email, otp]
@@ -1244,6 +1346,7 @@ components:
         name:
           type: string
           minLength: 1
+          maxLength: 100
     CreateProjectRequest:
       type: object
       required: [name, contributorPackagePermission]
@@ -1251,6 +1354,7 @@ components:
         name:
           type: string
           minLength: 1
+          maxLength: 100
         contributorPackagePermission:
           $ref: "#/components/schemas/ContributorPackagePermission"
     InviteContributorRequest:
@@ -1375,6 +1479,7 @@ components:
         name:
           type: string
           minLength: 1
+          maxLength: 100
         packageJson:
           type: object
           additionalProperties: true
@@ -1756,7 +1861,7 @@ components:
       properties:
         status:
           type: string
-          enum: [IGNORED, FIXED]
+          enum: [OPEN, IGNORED, FIXED]
     Alert:
       type: object
       required: [id, findingId, channel, title, createdAt, readAt]
