@@ -1,7 +1,7 @@
 import { AlertChannel } from "@sscs/shared";
 import type { INotificationService } from "../../adapters/email/notification-service.js";
 import { ERROR_MESSAGES, LOG_MESSAGES } from "../../constants/index.js";
-import { ForbiddenError, NotFoundError } from "../../errors/app-error.js";
+import { NotFoundError } from "../../errors/app-error.js";
 import {
   toPageSlice,
   toPaginated,
@@ -94,14 +94,11 @@ export class AlertService {
 
   async markRead(alertId: string, userId: string) {
     const alertLookup = await this.alerts.findById(alertId);
-    if (!alertLookup.found) {
+    if (!alertLookup.found || alertLookup.record.userId !== userId) {
       throw new NotFoundError(ERROR_MESSAGES.ALERT_NOT_FOUND);
     }
 
     const alert = alertLookup.record;
-    if (alert.userId !== userId) {
-      throw new ForbiddenError(ERROR_MESSAGES.ALERT_OWNER_ONLY);
-    }
 
     const updated = await this.alerts.markRead(
       alertId,

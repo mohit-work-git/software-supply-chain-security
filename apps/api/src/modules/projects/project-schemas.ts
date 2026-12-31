@@ -1,6 +1,11 @@
 import { MAX_NAME_LENGTH, NAME_TOO_LONG } from "@sscs/shared";
 import { z } from "zod";
+import { postgresSafeString } from "../../http/string-schemas.js";
 import { PROJECT_VALIDATION } from "./project-constants.js";
+
+const projectNameSchema = postgresSafeString(
+  z.string().trim().min(1, PROJECT_VALIDATION.NAME_REQUIRED).max(MAX_NAME_LENGTH, NAME_TOO_LONG),
+);
 
 const contributorPackagePermissionSchema = z.enum([
   "CANNOT_MODIFY",
@@ -9,12 +14,12 @@ const contributorPackagePermissionSchema = z.enum([
 ]);
 
 export const createProjectSchema = z.object({
-  name: z.string().trim().min(1, PROJECT_VALIDATION.NAME_REQUIRED).max(MAX_NAME_LENGTH, NAME_TOO_LONG),
+  name: projectNameSchema,
   contributorPackagePermission: contributorPackagePermissionSchema,
 });
 
 export const updateProjectSchema = z.object({
-  name: z.string().trim().min(1, PROJECT_VALIDATION.NAME_REQUIRED).max(MAX_NAME_LENGTH, NAME_TOO_LONG),
+  name: projectNameSchema,
 });
 
 export const inviteContributorSchema = z.object({

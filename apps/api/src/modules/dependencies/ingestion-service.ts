@@ -25,6 +25,7 @@ import type { VulnerabilityScanService } from "../scans/scan-service.js";
 import { ALERT_TITLES } from "./dependency-constants.js";
 import { readValidatedManifest } from "./lockfile-graph.js";
 import type { ParsedDependency } from "./manifest-parser.js";
+import { withProjectWriteLock } from "./project-write-lock.js";
 import type { VersionResolutionService } from "./version-resolution-service.js";
 
 const NODE_MODULES_PREFIX = "node_modules/";
@@ -128,8 +129,10 @@ export class DependencyIngestionService {
   }
 
   async applyManifest(input: ApplyManifestInput): Promise<ManifestImport> {
-    const persisted = await this.persistManifest(input);
-    return this.finishManifest(input.projectId, input.actorId, persisted);
+    return withProjectWriteLock(input.projectId, async () => {
+      const persisted = await this.persistManifest(input);
+      return this.finishManifest(input.projectId, input.actorId, persisted);
+    });
   }
 
   private async finishManifest(

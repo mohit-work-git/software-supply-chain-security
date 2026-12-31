@@ -23,6 +23,7 @@ import {
 } from "../dependencies/dependency-constants.js";
 import type { DependencyIngestionService } from "../dependencies/ingestion-service.js";
 import { readValidatedManifest } from "../dependencies/lockfile-graph.js";
+import { withProjectWriteLock } from "../dependencies/project-write-lock.js";
 import type { ProjectAccessService } from "../projects/project-access.js";
 import type { VulnerabilityScanService } from "../scans/scan-service.js";
 
@@ -84,55 +85,57 @@ export class PackageChangeService {
     const request = await this.requirePendingOwnedRequest(approvalId, ownerId);
     await this.deps.projectAccess.requireWritableOwner(request.projectId, ownerId);
 
-    const prepared = await this.deps.ingestionService.prepareManifest({
-      projectId: request.projectId,
-      actorId: ownerId,
-      packageJson: request.packageJson,
-      packageLock: request.packageLock ?? undefined,
-    });
-    const persisted = await withTransaction(this.deps.prisma, async (repositories) => {
-      const decided = await repositories.packageChanges.decide({
-        approvalId: request.id,
-        ownerId,
-        status: ApprovalStatus.APPROVED,
-        decidedAt: new Date(),
+    return withProjectWriteLock(request.projectId, async () => {
+      const prepared = await this.deps.ingestionService.prepareManifest({
+        projectId: request.projectId,
+        actorId: ownerId,
+        packageJson: request.packageJson,
+        packageLock: request.packageLock ?? undefined,
       });
-      if (!decided.found) {
-        throw new ConflictError(ERROR_MESSAGES.APPROVAL_ALREADY_DECIDED);
+      const persisted = await withTransaction(this.deps.prisma, async (repositories) => {
+        const decided = await repositories.packageChanges.decide({
+          approvalId: request.id,
+          ownerId,
+          status: ApprovalStatus.APPROVED,
+          decidedAt: new Date(),
+        });
+        if (!decided.found) {
+          throw new ConflictError(ERROR_MESSAGES.APPROVAL_ALREADY_DECIDED);
+        }
+
+        const stored = await this.deps.ingestionService.storePreparedManifest(prepared, repositories);
+        await repositories.auditLogs.record(
+          request.projectId,
+          ownerId,
+          AuditAction.PACKAGE_CHANGE_APPROVED,
+        );
+        return stored;
+      });
+
+      await this.deps.ingestionService.notifyUnresolved(persisted.alerts);
+      const scan = await this.deps.scanService.scanProject(request.projectId, ownerId);
+      const updatedLookup = await this.deps.packageChanges.findById(request.id);
+      if (!updatedLookup.found) {
+        throw new NotFoundError(ERROR_MESSAGES.APPROVAL_NOT_FOUND);
       }
 
-      const stored = await this.deps.ingestionService.storePreparedManifest(prepared, repositories);
-      await repositories.auditLogs.record(
-        request.projectId,
-        ownerId,
-        AuditAction.PACKAGE_CHANGE_APPROVED,
-      );
-      return stored;
+      await this.deps.alertService.notifyUser({
+        userId: request.requesterId,
+        email: request.requester.email,
+        title: ALERT_TITLES.packageChangeApproved(request.project.name),
+        emailKind: "approvalApproved",
+      });
+
+      return {
+        approval: this.toApprovalDto(updatedLookup.record),
+        applied: {
+          imported: persisted.imported,
+          resolved: persisted.resolved,
+          unresolved: persisted.unresolved,
+          scanId: scan.scanId,
+        },
+      };
     });
-
-    await this.deps.ingestionService.notifyUnresolved(persisted.alerts);
-    const scan = await this.deps.scanService.scanProject(request.projectId, ownerId);
-    const updatedLookup = await this.deps.packageChanges.findById(request.id);
-    if (!updatedLookup.found) {
-      throw new NotFoundError(ERROR_MESSAGES.APPROVAL_NOT_FOUND);
-    }
-
-    await this.deps.alertService.notifyUser({
-      userId: request.requesterId,
-      email: request.requester.email,
-      title: ALERT_TITLES.packageChangeApproved(request.project.name),
-      emailKind: "approvalApproved",
-    });
-
-    return {
-      approval: this.toApprovalDto(updatedLookup.record),
-      applied: {
-        imported: persisted.imported,
-        resolved: persisted.resolved,
-        unresolved: persisted.unresolved,
-        scanId: scan.scanId,
-      },
-    };
   }
 
   async reject(approvalId: string, ownerId: string) {

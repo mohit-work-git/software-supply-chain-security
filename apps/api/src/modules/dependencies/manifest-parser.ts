@@ -1,6 +1,7 @@
 import { DependencyScope } from "@sscs/shared";
 import { ERROR_MESSAGES } from "../../constants/index.js";
 import { ValidationError } from "../../errors/app-error.js";
+import { assertValidPackageName } from "./npm-package-name.js";
 
 export type ParsedDependency = {
   packageName: string;
@@ -33,18 +34,19 @@ export function parseManifest(packageJson: Record<string, unknown>): ParsedDepen
 }
 
 function readDependencyBlock(block: unknown, scope: ParsedDependency["scope"]): ParsedDependency[] {
-  if (!isRecord(block)) {
+  if (block === undefined) {
     return [];
   }
+  if (!isRecord(block)) {
+    throw new ValidationError(ERROR_MESSAGES.INVALID_DEPENDENCY_BLOCK);
+  }
 
-  return Object.entries(block).flatMap(([packageName, declaredRange]) => {
-    if (packageName.trim() === "") {
-      throw new ValidationError(ERROR_MESSAGES.EMPTY_PACKAGE_NAME);
-    }
+  return Object.entries(block).map(([packageName, declaredRange]) => {
+    assertValidPackageName(packageName);
     if (typeof declaredRange !== "string" || declaredRange.trim() === "") {
-      return [];
+      throw new ValidationError(`${ERROR_MESSAGES.INVALID_DEPENDENCY_VERSION}: ${packageName}`);
     }
-    return [{ packageName, installPath: packageName, scope, declaredRange }];
+    return { packageName, installPath: packageName, scope, declaredRange };
   });
 }
 

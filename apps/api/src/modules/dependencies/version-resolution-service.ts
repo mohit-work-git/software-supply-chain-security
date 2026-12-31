@@ -1,6 +1,8 @@
 import semver from "semver";
 import { DependencySource, ResolutionStatus } from "@sscs/shared";
 import type { IPackageRegistry } from "../../adapters/npm-registry/package-registry.js";
+import { LOG_MESSAGES } from "../../constants/index.js";
+import { logger } from "../../logger/logger.js";
 import { readLockfileVersion } from "./lockfile-reader.js";
 
 export type ResolvedDependency = {
@@ -37,17 +39,13 @@ export class VersionResolutionService {
       };
     }
 
-    const publishedVersions = await this.packageRegistry.listVersions(request.packageName);
+    const publishedVersions = await this.listPublishedVersions(request.packageName);
     const highestSatisfying = semver.maxSatisfying(publishedVersions, request.declaredRange, {
       includePrerelease: false,
     });
 
     if (!highestSatisfying) {
-      return {
-        resolvedVersion: null,
-        source: null,
-        resolutionStatus: ResolutionStatus.UNRESOLVED,
-      };
+      return unresolvedDependency();
     }
 
     return {
@@ -56,4 +54,21 @@ export class VersionResolutionService {
       resolutionStatus: ResolutionStatus.RESOLVED,
     };
   }
+
+  private async listPublishedVersions(packageName: string): Promise<string[]> {
+    try {
+      return await this.packageRegistry.listVersions(packageName);
+    } catch (error) {
+      logger.warn({ err: error, packageName }, LOG_MESSAGES.REGISTRY_LOOKUP_FAILED);
+      return [];
+    }
+  }
+}
+
+function unresolvedDependency(): ResolvedDependency {
+  return {
+    resolvedVersion: null,
+    source: null,
+    resolutionStatus: ResolutionStatus.UNRESOLVED,
+  };
 }

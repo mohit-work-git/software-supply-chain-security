@@ -1,6 +1,7 @@
 import { MAX_NAME_LENGTH, MAX_PASSWORD_BYTES, NAME_TOO_LONG, PASSWORD_TOO_LONG } from "@sscs/shared";
 import { z } from "zod";
 import { MIN_PASSWORD_LENGTH } from "../../constants/index.js";
+import { postgresSafeString } from "../../http/string-schemas.js";
 import { AUTH_VALIDATION } from "./auth-constants.js";
 
 const emailSchema = z
@@ -20,7 +21,9 @@ const existingPasswordSchema = z
   .refine(passwordLimit, PASSWORD_TOO_LONG);
 
 export const registerSchema = z.object({
-  name: z.string().trim().min(1, AUTH_VALIDATION.NAME_REQUIRED).max(MAX_NAME_LENGTH, NAME_TOO_LONG),
+  name: postgresSafeString(
+    z.string().trim().min(1, AUTH_VALIDATION.NAME_REQUIRED).max(MAX_NAME_LENGTH, NAME_TOO_LONG),
+  ),
   email: emailSchema,
   password: newPasswordSchema,
 });

@@ -32,6 +32,8 @@ type ResponseBody = {
   projectId: string;
   inviteKey: string;
   status: string;
+  imported: number;
+  unresolved: number;
   name: string;
   contributorPackagePermission: string;
   approval: { id: string };
@@ -153,7 +155,6 @@ test("rejected imports leave no new project", async () => {
     oversizedManifest(),
     { dependencies: { "": "1.0.0" } },
     { dependencies: { "   ": "1.0.0" } },
-    { dependencies: { lodash: VULNERABLE_VERSION, [FAILING_PACKAGE]: "1.0.0" } },
     {
       dependencies: { lodash: VULNERABLE_VERSION },
       devDependencies: { lodash: FIXED_VERSION },
@@ -172,6 +173,22 @@ test("rejected imports leave no new project", async () => {
     assert.ok(response.status >= 400, `unexpected status ${response.status}`);
     assert.equal(await countOwnerProjects(name), 0);
   }
+});
+
+test("registry outage imports the package as unresolved", async () => {
+  const name = `unresolved-${randomUUID()}`;
+  const response = await send("/api/projects/import", {
+    method: "POST",
+    user: owner,
+    body: {
+      name,
+      packageJson: { dependencies: { [FAILING_PACKAGE]: "1.0.0" } },
+    },
+  });
+
+  assert.equal(response.status, 201);
+  assert.equal(response.body.imported, 1);
+  assert.equal(response.body.unresolved, 1);
 });
 
 test("identical production and development dependencies are stored once as production", async () => {

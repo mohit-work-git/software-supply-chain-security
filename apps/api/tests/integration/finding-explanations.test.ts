@@ -36,7 +36,7 @@ class FakeVulnerabilityExplainer implements IVulnerabilityExplainer {
 
 test("finding explanations are restricted to project members and cached", async (context) => {
   const explainer = new FakeVulnerabilityExplainer();
-  const advisory = lodashAdvisory();
+  const advisory = { ...lodashAdvisory(), osvId: `GHSA-EXPLAIN-${randomUUID()}` };
   advisory.rawPayload = {
     id: advisory.osvId,
     details: "Detailed prototype pollution advisory",

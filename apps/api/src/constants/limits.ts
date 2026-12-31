@@ -48,6 +48,7 @@ export const DEFAULT_PAGE_LIMIT = 50;
 export const MAX_PAGE_LIMIT = 100;
 export const OUTBOUND_CONCURRENCY = 8;
 export const MAX_MANIFEST_DEPENDENCIES = 500;
+export const MAX_NPM_PACKAGE_NAME_LENGTH = 214;
 
 export const AI_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 export const AI_RATE_LIMIT_MAX = 10;

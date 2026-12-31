@@ -69,14 +69,14 @@ test("unsatisfied range is stored as unresolved", async () => {
   assert.equal(resolved.resolutionStatus, "UNRESOLVED");
 });
 
-test("registry outage fails resolution", async () => {
+test("registry outage stores the dependency as unresolved", async () => {
   const registry = {
     listVersions: async () => {
       throw new Error("registry down");
     },
   };
   const service = new VersionResolutionService(registry);
-  await assert.rejects(() =>
-    service.resolve({ packageName: "lodash", declaredRange: "^4.17.15" }),
-  );
+  const resolved = await service.resolve({ packageName: "lodash", declaredRange: "^4.17.15" });
+  assert.equal(resolved.resolvedVersion, null);
+  assert.equal(resolved.resolutionStatus, "UNRESOLVED");
 });
