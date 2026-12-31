@@ -64,5 +64,6 @@ Thumbs.db
 .firebase/
 .dynamodb/
 
-/docs
+/docs/*
+!/docs/architecture-and-design-decisions.md
 /postman

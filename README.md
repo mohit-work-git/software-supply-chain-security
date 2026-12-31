@@ -9,6 +9,8 @@ API that imports a project’s npm dependencies from `package.json`, resolves ex
 - `apps/web` — React frontend
 - `packages/shared` — DTOs and enums used by the API
 
+Architecture, stack choices, AI steering, and the initial setup prompt are in [`docs/architecture-and-design-decisions.md`](docs/architecture-and-design-decisions.md).
+
 ## Prerequisites
 
 - Node.js 22+
