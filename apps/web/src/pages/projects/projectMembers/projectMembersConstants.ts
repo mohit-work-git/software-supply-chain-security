@@ -1,0 +1,16 @@
+export const PROJECT_MEMBERS_STRINGS = {
+  title: "Members",
+  description: "People who can view this project.",
+  invite: "Email invite",
+  inviting: "Sending invite",
+  invitingProgress: "Sending invite…",
+  inviteSent: "Invite key emailed.",
+  inviteKey: "Invite key",
+  expires: "Expires",
+  copyFailed: "Could not copy the invite key. Select the key and copy it manually.",
+  rotate: "Rotate key",
+  rotating: "Rotating key",
+  remove: "Remove",
+  emptyTitle: "No members found",
+  emptyDescription: "The project member list is empty.",
+} as const;
